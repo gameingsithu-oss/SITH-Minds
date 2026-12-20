@@ -18,61 +18,61 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg-app: #090b0f;
-      --bg-surface: #11141b;
-      --bg-elevated: #0d1016;
-      --bg-header: rgba(9, 11, 15, 0.92);
-      --bg-hover: rgba(255, 255, 255, 0.055);
-      --bg-modal: rgba(0, 0, 0, 0.84);
-      --border-subtle: rgba(255, 255, 255, 0.085);
-      --border-hover: rgba(255, 255, 255, 0.17);
-      --text-primary: #f4f4f5;
+      --bg-app: #09090b;
+      --bg-surface: #111114;
+      --bg-elevated: #18181b;
+      --bg-header: rgba(9, 9, 11, 0.88);
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --bg-modal: rgba(0, 0, 0, 0.82);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-hover: rgba(255, 255, 255, 0.18);
+      --text-primary: #fafafa;
       --text-secondary: #d4d4d8;
-      --text-muted: #8b8f98;
-      --accent: #fad000;
-      --accent-hover: #fde047;
-      --accent-text: #090b0f;
-      --accent-label: #fde047;
-      --accent-soft: rgba(250, 208, 0, 0.12);
-      --accent-bar: rgba(250, 208, 0, 0.22);
-      --accent-border: rgba(250, 208, 0, 0.35);
-      --accent-border-strong: rgba(250, 208, 0, 0.55);
-      --emerald-label: #6ee7b7;
-      --amber-label: #fcd34d;
-      --rose-label: #fda4af;
+      --text-muted: #a1a1aa;
+      --accent: #f4f4f5;
+      --accent-hover: #ffffff;
+      --accent-text: #09090b;
+      --accent-label: #fbbf24;
+      --accent-soft: rgba(255, 255, 255, 0.08);
+      --accent-bar: rgba(251, 191, 36, 0.25);
+      --accent-border: rgba(255, 255, 255, 0.18);
+      --accent-border-strong: rgba(251, 191, 36, 0.55);
+      --emerald-label: #34d399;
+      --amber-label: #fbbf24;
+      --rose-label: #fb7185;
       --logo-ink: #ffffff;
-      --card-shadow: 0 8px 30px rgba(0, 0, 0, 0.26);
-      --scroll-thumb: #272d38;
+      --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --scroll-thumb: #27272a;
       --bulb-outline: #e4e4e7;
     }
     html.light {
       color-scheme: light;
-      --bg-app: #f4f6f9;
+      --bg-app: #f8fafc;
       --bg-surface: #ffffff;
-      --bg-elevated: #eef1f5;
-      --bg-header: rgba(244, 246, 249, 0.92);
-      --bg-hover: rgba(15, 23, 42, 0.055);
-      --bg-modal: rgba(15, 23, 42, 0.55);
-      --border-subtle: rgba(15, 23, 42, 0.09);
-      --border-hover: rgba(15, 23, 42, 0.19);
+      --bg-elevated: #f1f5f9;
+      --bg-header: rgba(248, 250, 252, 0.90);
+      --bg-hover: rgba(15, 23, 42, 0.05);
+      --bg-modal: rgba(15, 23, 42, 0.45);
+      --border-subtle: #e2e8f0;
+      --border-hover: #cbd5e1;
       --text-primary: #0f172a;
       --text-secondary: #334155;
       --text-muted: #64748b;
-      --accent: #eab308;
-      --accent-hover: #ca8a04;
-      --accent-text: #090b0f;
-      --accent-label: #926003;
-      --accent-soft: rgba(234, 179, 8, 0.16);
-      --accent-bar: rgba(234, 179, 8, 0.28);
-      --accent-border: rgba(234, 179, 8, 0.42);
-      --accent-border-strong: rgba(202, 138, 4, 0.65);
+      --accent: #0f172a;
+      --accent-hover: #1e293b;
+      --accent-text: #ffffff;
+      --accent-label: #0f172a;
+      --accent-soft: #f1f5f9;
+      --accent-bar: rgba(15, 23, 42, 0.12);
+      --accent-border: #cbd5e1;
+      --accent-border-strong: #0f172a;
       --emerald-label: #047857;
       --amber-label: #b45309;
       --rose-label: #be123c;
       --logo-ink: #0f172a;
-      --card-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       --scroll-thumb: #cbd5e1;
-      --bulb-outline: #1f2937;
+      --bulb-outline: #0f172a;
     }
 
     * { box-sizing: border-box; }
@@ -110,7 +110,7 @@
     .hover-surface:hover { background-color: var(--bg-hover); }
     .nav-btn { color: var(--text-muted); }
     .nav-btn:hover { background-color: var(--bg-hover); color: var(--text-primary); }
-    .nav-item-active { background-color: var(--accent-soft); color: var(--accent-label); }
+    .nav-item-active { background-color: var(--accent-soft); color: var(--text-primary); border: 1px solid var(--border-subtle); }
 
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 5px; }
     .custom-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 9999px; }
@@ -237,10 +237,11 @@
         <div class="flex items-center gap-2.5">
           <div class="relative flex-1">
             <span id="searchIconMount" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-dim pointer-events-none"></span>
-            <input id="searchInput" type="search" aria-label="Search posts, rooms, tags or minds" placeholder="Search posts, rooms, #tags or minds..." class="w-full h-11 rounded-2xl surface-card pl-10 pr-9 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
+            <input id="searchInput" type="search" aria-label="Search posts, rooms, tags or minds" placeholder="Search posts, rooms, #tags or minds..." class="w-full h-10 rounded-xl surface-card pl-10 pr-9 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-hover)]" />
             <button id="clearSearchBtn" type="button" aria-label="Clear search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-dim hover:text-main cursor-pointer">✕</button>
           </div>
-          <div id="langSwitcher" class="hidden sm:flex items-center surface-card rounded-2xl p-1 gap-0.5 shrink-0"></div>
+          <div id="langSwitcher" class="hidden sm:flex items-center surface-card rounded-xl p-1 gap-0.5 shrink-0"></div>
+          <div id="topAuthMount" class="hidden sm:flex items-center gap-1.5 shrink-0"></div>
         </div>
         <div id="categoryBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
       </div>
@@ -1337,6 +1338,13 @@
       const myRoom = getPrimaryUnlockedRoom();
 
       // Desktop Left Sidebar with dedicated (+) Upload Button + Minds + Profile
+      const topAuth = document.getElementById('topAuthMount');
+      if (topAuth) {
+        topAuth.innerHTML = currentAuthUser
+          ? `<button type="button" data-action="sign-out" class="h-10 px-3.5 rounded-xl surface-card hover-surface text-xs font-semibold text-sub flex items-center gap-2 cursor-pointer"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="max-w-[130px] truncate">${esc(currentAuthUser.email || 'Account')}</span><span class="text-dim">· Sign out</span></button>`
+          : `<button type="button" data-action="open-auth" class="h-10 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs font-semibold tracking-tight flex items-center gap-1.5 transition cursor-pointer">Sign in / Sign up</button>`;
+      }
+
       document.getElementById('leftSidebar').innerHTML = `
         <div class="space-y-5 overflow-y-auto custom-scroll pr-1">
           <button type="button" data-action="go-nav" data-nav="profile" class="w-full text-left rounded-xl p-1.5 hover-surface cursor-pointer">
@@ -1358,7 +1366,7 @@
           </button>
 
           <!-- Prominent (+) Upload / Create Button -->
-          <button type="button" data-action="open-upload" class="w-full h-11 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] font-extrabold text-[14.5px] flex items-center justify-center gap-2 shadow-lg cursor-pointer transition">
+          <button type="button" data-action="open-upload" class="w-full h-10 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition">
             ${ic('plus', 'w-5 h-5')}
             <span>${esc(t.upload)}</span>
           </button>
@@ -3023,4 +3031,4 @@
     });
   </script>
 </body>
-</html>
+</html>s
