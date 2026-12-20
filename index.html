@@ -466,7 +466,8 @@
       blocked: 'sith_minds_blocked_threads_v3',
       followed: 'sith_minds_followed_rooms_v1',
       vidMuted: 'sith_minds_videos_muted_v1',
-      lastPost: 'sith_minds_last_post_ms'
+      lastPost: 'sith_minds_last_post_ms',
+      activeIdentity: 'sith_minds_active_identity_v1'
     };
 
     const TAGS = {
@@ -485,14 +486,18 @@
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063'
     };
 
+    const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
+    const REMOVED_ROOM_NAMES = new Set(['general hall', 'late night lounge', 'campus & tech', 'anime', 'safe confessions', 'honest advice']);
+    const isRemovedRoom = (r) => {
+      if (!r) return true;
+      const id = String(r.id || '').toLowerCase();
+      const nm = String(r.name || '').trim().toLowerCase();
+      return REMOVED_ROOM_IDS.has(id) || REMOVED_ROOM_NAMES.has(nm);
+    };
+
     const BUILTIN_ROOMS = [
-      { id: 'general', name: 'General Hall', art: ART_COMMUNITY, profileImage: ART_COMMUNITY, desc: 'Open updates & reflections curated by room owners.', moodLabel: 'COMMUNITY' },
       { id: 'music', name: 'Music & Vibes', art: ART_MUSIC, profileImage: ART_MUSIC, desc: 'Late night playlists, tracks, singing & calm beats.', moodLabel: 'MUSIC' },
-      { id: 'memes', name: 'Memes & Chaos', art: ART_MEME, profileImage: ART_MEME, desc: 'Light laughs, campus humor, GIFs & duels.', moodLabel: 'MEMES' },
-      { id: 'latenight', name: 'Late Night Lounge', art: ART_NIGHT, profileImage: ART_NIGHT, desc: '2 AM honest thoughts & midnight questions.', moodLabel: 'CALM & DEEP' },
-      { id: 'campus', name: 'Campus & Tech', art: ART_CAMPUS, profileImage: ART_CAMPUS, desc: 'Uni stress, exams, coding life & AI talks.', moodLabel: 'FOCUS MODE' },
-      { id: 'confessions', name: 'Safe Confessions', art: ART_CONFESS, profileImage: ART_CONFESS, desc: 'Unsent letters & judgment-free listening.', moodLabel: 'CW FRIENDLY' },
-      { id: 'advice', name: 'Honest Advice', art: ART_ADVICE, profileImage: ART_ADVICE, desc: 'Career crossroads, friendships & perspective.', moodLabel: 'SUPPORTIVE' }
+      { id: 'memes', name: 'Memes & Chaos', art: ART_MEME, profileImage: ART_MEME, desc: 'Light laughs, campus humor, GIFs & duels.', moodLabel: 'MEMES' }
     ];
 
     const MINDS_SPACE = {
@@ -616,10 +621,17 @@
       return isGlobalAdmin || unlockedRoomIds.has(rid);
     };
     const isRoomAdmin = (rid) => rid !== 'minds' && (isGlobalAdmin || unlockedRoomIds.has(rid));
+    let activeIdentityRoomId = localStorage.getItem(KEYS.activeIdentity) || '';
+    const hasOwnRoom = () => isGlobalAdmin || [...unlockedRoomIds].some(id => !isRemovedRoom(getAllRooms().find(r => r.id === id)));
+    const getOwnedRoomsList = () => getAllRooms().filter(r => unlockedRoomIds.has(r.id));
     const getPrimaryUnlockedRoom = () => {
-      const firstId = [...unlockedRoomIds][0];
-      if (!firstId) return null;
-      return getAllRooms().find(r => r.id === firstId) || null;
+      const owned = getOwnedRoomsList();
+      if (!owned.length) return null;
+      const found = owned.find(r => r.id === activeIdentityRoomId);
+      if (found) return found;
+      activeIdentityRoomId = owned[0].id;
+      try { localStorage.setItem(KEYS.activeIdentity, activeIdentityRoomId); } catch {}
+      return owned[0];
     };
 
     const capsKey = 'sith_minds_sb_caps_v1';
@@ -688,13 +700,13 @@
 
     const getAllRooms = () => {
       const m = new Map();
-      BUILTIN_ROOMS.forEach(r => m.set(r.id, { ...r }));
-      customRooms.forEach(r => m.set(r.id, { ...(m.get(r.id) || {}), ...r }));
+      BUILTIN_ROOMS.forEach(r => { if (!isRemovedRoom(r)) m.set(r.id, { ...r }); });
+      customRooms.forEach(r => { if (!isRemovedRoom(r)) m.set(r.id, { ...(m.get(r.id) || {}), ...r }); });
       return Array.from(m.values());
     };
     const getRoom = (id) => {
       if (id === 'minds') return MINDS_SPACE;
-      return getAllRooms().find(r => r.id === id) || BUILTIN_ROOMS[0];
+      return getAllRooms().find(r => r.id === id) || MINDS_SPACE;
     };
 
     const imgFallbackMap = new Map();
@@ -1080,18 +1092,28 @@
       return null;
     }
 
-    async function compressImage(file, maxD = 1024) {
+    const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB picker limit
+    const TARGET_IMAGE_BYTES = 1024 * 1024; // Target ~1 MB for compressed images
+
+    async function compressImage(file, maxD = 1280) {
       if (file.type === 'image/gif') return { blob: file, preview: URL.createObjectURL(file), ext: 'gif', meta: `GIF (${Math.round(file.size/1024)} KB)` };
       const bmp = await createImageBitmap(file);
-      const scale = Math.min(1, maxD / Math.max(bmp.width, bmp.height));
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(bmp.width * scale));
-      c.height = Math.max(1, Math.round(bmp.height * scale));
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      let dim = maxD, quality = 0.82, blob = null;
+      for (let step = 0; step < 5; step++) {
+        const scale = Math.min(1, dim / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(bmp.width * scale));
+        c.height = Math.max(1, Math.round(bmp.height * scale));
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        blob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality));
+        if (blob && blob.size <= TARGET_IMAGE_BYTES) break;
+        quality = Math.max(0.45, quality - 0.12);
+        dim = Math.max(640, Math.round(dim * 0.8));
+      }
       bmp.close();
-      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
       if (!blob) throw new Error('Image compression failed');
-      return { blob, preview: URL.createObjectURL(blob), ext: 'jpg', meta: `${Math.round(file.size/1024)}KB → ${Math.round(blob.size/1024)}KB` };
+      const fmtSize = (b) => b >= 1048576 ? `${(b/1048576).toFixed(2)} MB` : `${Math.round(b/1024)} KB`;
+      return { blob, preview: URL.createObjectURL(blob), ext: 'jpg', meta: `${fmtSize(file.size)} → ${fmtSize(blob.size)}` };
     }
 
     const blobToDataUrl = (blob) => new Promise((res, rej) => {
@@ -1248,7 +1270,7 @@
     const replyLabel = (n) => `${n} ${n === 1 ? 'mind' : 'minds'}`;
     const getActivePosts = () => {
       const now = Date.now();
-      return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
+      return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !REMOVED_ROOM_IDS.has(String(p.roomId || '').toLowerCase()) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
     };
 
     function getFilteredFeed() {
@@ -1299,7 +1321,7 @@
     function renderSidebars() {
       const t = I18N[prefs.lang] || I18N.en;
       const allRooms = getAllRooms();
-      const sidebarRooms = allRooms.filter(r => r.id === 'general' || followedRoomIds.has(r.id));
+      const sidebarRooms = allRooms.filter(r => r.id === 'music' || unlockedRoomIds.has(r.id) || followedRoomIds.has(r.id));
       const unread = notifications.filter(n => !n.read).length;
       const myRoom = getPrimaryUnlockedRoom();
 
@@ -1574,13 +1596,18 @@
     function renderRepliesDrawerInner(p) {
       const repTarget = replyToTarget[p.id];
       return `${p.replies.length ? renderReplyTree(p, null, 0) : '<p class="text-xs text-dim text-center py-2">No mind comments yet — start the thread.</p>'}
-        ${!isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-2 pt-1">
+        ${p.roomId !== 'minds' && !hasOwnRoom()
+          ? `<div class="surface-elevated rounded-xl p-3 flex items-center justify-between gap-2 flex-wrap text-xs">
+               <span class="text-sub font-medium">Room එකක comment කරන්න ඔයාට Room එකක් තියෙන්න ඕනේ (නැත්නම් <strong>Minds</strong> එකේ නිර්නාමිකව comment කරන්න).</span>
+               <button type="button" data-action="open-create-room" class="h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold cursor-pointer">+ Create Room</button>
+             </div>`
+          : (!isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-2 pt-1">
           ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
           <div class="flex gap-2">
             <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 h-10 rounded-xl surface-elevated px-3.5 text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
             <button type="submit" class="h-10 px-3.5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1.5 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
           </div>
-        </form>` : ''}`;
+        </form>` : '')}`;
     }
 
     function updatePostCommentsDom(pid, focusInput = false) {
@@ -1729,7 +1756,7 @@
         </div>`;
         document.getElementById('composerMount').innerHTML = '';
         feed.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${getAllRooms().map(r => {
-          const isGen = r.id === 'general', fol = isGen || followedRoomIds.has(r.id);
+          const isGen = r.id === 'music', fol = isGen || followedRoomIds.has(r.id);
           return `<div class="surface-card rounded-2xl overflow-hidden flex flex-col justify-between group">
             <button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-left flex-1 flex flex-col cursor-pointer w-full">
               <div class="relative aspect-[16/9] w-full bg-[#090b0f] overflow-hidden">
@@ -1766,8 +1793,17 @@
                 <p class="text-xs text-dim mt-0.5">${myRoom ? 'Room Owner Profile · Synced on this browser' : 'Anonymous Browser Profile · Private to you'}</p>
               </div>
             </div>
-            <button type="button" data-action="open-recover-room" class="h-9 px-3.5 rounded-xl surface-elevated text-xs font-bold text-accent-label flex items-center gap-1.5 cursor-pointer">${ic('key','w-3.5 h-3.5')}${myRoom ? 'Switch / Unlock Room' : 'Unlock My Room'}</button>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" data-action="open-create-room" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 cursor-pointer">${ic('plus','w-3.5 h-3.5')}Create Room</button>
+              <button type="button" data-action="open-recover-room" class="h-9 px-3 rounded-xl surface-elevated text-xs font-bold text-accent-label flex items-center gap-1.5 cursor-pointer">${ic('key','w-3.5 h-3.5')}Unlock</button>
+            </div>
           </div>
+          ${getOwnedRoomsList().length > 1 ? `<div class="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-dim">Switch Active Room (One Great like per post)</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${getOwnedRoomsList().map(rm => `<button type="button" data-action="switch-identity-room" data-room-id="${esc(rm.id)}" class="h-8 px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${myRoom && myRoom.id===rm.id ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'surface-elevated border-[var(--border-subtle)] text-sub'}"><span class="w-4 h-4 rounded-full overflow-hidden">${roomAvatarImg(rm,'w-full h-full object-cover')}</span>${esc(rm.name)}</button>`).join('')}
+            </div>
+          </div>` : ''}
 
           <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)]">
             <button type="button" data-action="set-profile-tab" data-tab="posts" class="h-11 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer ${profileTab==='posts'?'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]':'surface-elevated text-sub border-[var(--border-subtle)]'}">
@@ -1950,7 +1986,7 @@
 
     async function pickImg(f, isModal) {
       if (!f) return;
-      if (f.size > 10*1024*1024) return toast('Max image size 10 MB', 'warn');
+      if (f.size > MAX_FILE_BYTES) return toast('Max file size is 10 GB', 'warn');
       try {
         revokeUrl(compState.img?.preview); revokeUrl(compState.vid?.preview);
         compState.img = await compressImage(f); compState.vid = null;
@@ -1959,7 +1995,8 @@
     }
     function pickVid(f, isModal) {
       if (!f) return;
-      if (f.size > 25*1024*1024) return toast('Max video size 25 MB', 'warn');
+      if (f.size > MAX_FILE_BYTES) return toast('Max video size is 10 GB', 'warn');
+      if (f.size > 50*1024*1024) toast('Large video: browsers cannot compress GB videos to 1 MB; Supabase Free limits uploads to 50 MB.', 'warn');
       revokeUrl(compState.vid?.preview); revokeUrl(compState.img?.preview);
       compState.vid = { blob: f, preview: URL.createObjectURL(f), ext: (f.name.split('.').pop()||'mp4').toLowerCase(), meta: `${(f.size/1048576).toFixed(1)} MB` };
       compState.img = null;
@@ -2107,6 +2144,11 @@
     }
 
     async function sendReply(pid) {
+      const postObj = posts.find(x => x.id === pid);
+      if (postObj && postObj.roomId !== 'minds' && !hasOwnRoom()) {
+        toast('Rooms වල comment කරන්න Room එකක් හදන්න / unlock කරන්න', 'warn');
+        return openCreateRoom();
+      }
       const txt = (replyDrafts[pid] || '').trim();
       if (!txt) return;
       const bad = checkSafety(txt); if (bad) return toast(bad, 'err');
@@ -2176,10 +2218,14 @@
     }
 
     async function toggleGreat(pid) {
-      const cur = myReacts[pid] || [];
-      const already = cur.includes('great');
       const p = posts.find(x => x.id === pid);
       if (!p) return;
+      if (p.roomId !== 'minds' && !hasOwnRoom()) {
+        toast('Rooms වල Great (like) කරන්න Room එකක් හදන්න / unlock කරන්න', 'warn');
+        return openCreateRoom();
+      }
+      const cur = myReacts[pid] || [];
+      const already = cur.includes('great');
 
       if (already) {
         myReacts[pid] = cur.filter(x => x !== 'great');
@@ -2350,7 +2396,7 @@
         const nm = document.getElementById('recName').value.trim().toLowerCase(), pw = document.getElementById('recPass').value.trim();
         if (ADMIN_PASS_HASH && ADMIN_PASS_SALT && await sha256Hex(`${ADMIN_PASS_SALT}::${pw}`) === ADMIN_PASS_HASH) {
           isGlobalAdmin = true;
-          const target = getAllRooms().find(r => r.name.trim().toLowerCase() === nm) || getRoom('general');
+          const target = getAllRooms().find(r => r.name.trim().toLowerCase() === nm) || getAllRooms()[0] || MINDS_SPACE;
           unlockedRoomIds.add(target.id); saveJ(KEYS.unlocked, [...unlockedRoomIds]);
           closeModal(); enterRoom(target.id); return toast('Global Admin unlocked!');
         }
@@ -2515,6 +2561,15 @@
         case 'enter-room': enterRoom(rid); break;
         case 'jump-post': jumpPost(pid); break;
         case 'set-profile-tab': profileTab = actEl.dataset.tab; visibleLimit = 15; renderMain(); break;
+        case 'switch-identity-room':
+          if (unlockedRoomIds.has(rid)) {
+            activeIdentityRoomId = rid;
+            try { localStorage.setItem(KEYS.activeIdentity, rid); } catch {}
+            renderSidebars();
+            renderMain();
+            toast(`Switched active room to ${getRoom(rid).name}`);
+          }
+          break;
         case 'set-lang': prefs.lang = actEl.dataset.lang; saveJ(KEYS.prefs, prefs); renderAll(); break;
         case 'set-lang-studio': prefs.lang = actEl.dataset.lang; saveJ(KEYS.prefs, prefs); renderAll(); openStudio(); break;
         case 'set-filter': activeFilter = actEl.dataset.filter; visibleLimit = 15; if (nav === 'rooms' && !activeRoomId) nav = 'home'; renderMain(); break;
