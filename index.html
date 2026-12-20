@@ -21,24 +21,24 @@
       --bg-app: #09090b;
       --bg-surface: #111114;
       --bg-elevated: #18181b;
-      --bg-header: rgba(9, 9, 11, 0.88);
+      --bg-header: rgba(9, 9, 11, 0.90);
       --bg-hover: rgba(255, 255, 255, 0.06);
-      --bg-modal: rgba(0, 0, 0, 0.82);
+      --bg-modal: rgba(0, 0, 0, 0.84);
       --border-subtle: rgba(255, 255, 255, 0.09);
       --border-hover: rgba(255, 255, 255, 0.18);
       --text-primary: #fafafa;
       --text-secondary: #d4d4d8;
       --text-muted: #a1a1aa;
-      --accent: #f4f4f5;
-      --accent-hover: #ffffff;
+      --accent: #fad000;
+      --accent-hover: #ffe033;
       --accent-text: #09090b;
-      --accent-label: #fbbf24;
-      --accent-soft: rgba(255, 255, 255, 0.08);
-      --accent-bar: rgba(251, 191, 36, 0.25);
-      --accent-border: rgba(255, 255, 255, 0.18);
-      --accent-border-strong: rgba(251, 191, 36, 0.55);
+      --accent-label: #fad000;
+      --accent-soft: rgba(250, 208, 0, 0.10);
+      --accent-bar: rgba(250, 208, 0, 0.25);
+      --accent-border: rgba(250, 208, 0, 0.42);
+      --accent-border-strong: #fad000;
       --emerald-label: #34d399;
-      --amber-label: #fbbf24;
+      --amber-label: #fad000;
       --rose-label: #fb7185;
       --logo-ink: #ffffff;
       --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -50,29 +50,29 @@
       --bg-app: #f8fafc;
       --bg-surface: #ffffff;
       --bg-elevated: #f1f5f9;
-      --bg-header: rgba(248, 250, 252, 0.90);
-      --bg-hover: rgba(15, 23, 42, 0.05);
-      --bg-modal: rgba(15, 23, 42, 0.45);
+      --bg-header: rgba(255, 255, 255, 0.92);
+      --bg-hover: #f1f5f9;
+      --bg-modal: rgba(15, 23, 42, 0.48);
       --border-subtle: #e2e8f0;
       --border-hover: #cbd5e1;
-      --text-primary: #0f172a;
+      --text-primary: #09090b;
       --text-secondary: #334155;
       --text-muted: #64748b;
-      --accent: #0f172a;
-      --accent-hover: #1e293b;
-      --accent-text: #ffffff;
-      --accent-label: #0f172a;
-      --accent-soft: #f1f5f9;
-      --accent-bar: rgba(15, 23, 42, 0.12);
-      --accent-border: #cbd5e1;
-      --accent-border-strong: #0f172a;
+      --accent: #fad000;
+      --accent-hover: #eab308;
+      --accent-text: #09090b;
+      --accent-label: #854d0e;
+      --accent-soft: #fefce8;
+      --accent-bar: rgba(250, 208, 0, 0.35);
+      --accent-border: #fde047;
+      --accent-border-strong: #09090b;
       --emerald-label: #047857;
-      --amber-label: #b45309;
+      --amber-label: #a16207;
       --rose-label: #be123c;
-      --logo-ink: #0f172a;
+      --logo-ink: #09090b;
       --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       --scroll-thumb: #cbd5e1;
-      --bulb-outline: #0f172a;
+      --bulb-outline: #09090b;
     }
 
     * { box-sizing: border-box; }
@@ -110,7 +110,7 @@
     .hover-surface:hover { background-color: var(--bg-hover); }
     .nav-btn { color: var(--text-muted); }
     .nav-btn:hover { background-color: var(--bg-hover); color: var(--text-primary); }
-    .nav-item-active { background-color: var(--accent-soft); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+    .nav-item-active { background-color: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle); box-shadow: inset 3px 0 0 #fad000; }
 
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 5px; }
     .custom-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 9999px; }
@@ -216,10 +216,12 @@
   <!-- Mobile Header -->
   <header class="lg:hidden sticky top-0 z-40 surface-header backdrop-blur-md border-b px-4 h-14 flex items-center justify-between">
     <button type="button" id="mobileBrandBtn" aria-label="Go to Home" class="flex items-center gap-2 cursor-pointer">
-      <svg viewBox="0 0 120 120" class="w-7 h-7" fill="none">
-        <path d="M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66" stroke="var(--logo-ink)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54" stroke="var(--accent)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <span class="w-8 h-8 rounded-lg bg-[#09090b] border border-white/10 flex items-center justify-center shrink-0">
+        <svg viewBox="0 0 120 120" class="w-5 h-5" fill="none">
+          <path d="M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54" stroke="#fad000" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
       <span class="font-extrabold tracking-[0.05em] text-[15px] text-main">MINDS</span>
       <span class="text-xs font-bold tracking-[0.1em] text-accent-label">SITH</span>
     </button>
@@ -1349,10 +1351,10 @@
         <div class="space-y-5 overflow-y-auto custom-scroll pr-1">
           <button type="button" data-action="go-nav" data-nav="profile" class="w-full text-left rounded-xl p-1.5 hover-surface cursor-pointer">
             <div class="flex items-center gap-2.5 select-none">
-              <div class="w-9 h-9 rounded-xl surface-elevated flex items-center justify-center shrink-0">
-                <svg viewBox="0 0 120 120" class="w-7 h-7" fill="none">
-                  <path d="M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66" stroke="var(--logo-ink)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54" stroke="var(--accent)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+              <div class="w-9 h-9 rounded-xl bg-[#09090b] border border-white/10 flex items-center justify-center shrink-0 shadow-sm">
+                <svg viewBox="0 0 120 120" class="w-6 h-6" fill="none">
+                  <path d="M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54" stroke="#fad000" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
               <div class="leading-none">
@@ -3031,4 +3033,4 @@
     });
   </script>
 </body>
-</html>s
+</html>
