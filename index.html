@@ -14,7 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
@@ -77,9 +77,10 @@
 
     * { box-sizing: border-box; }
     body {
-      font-family: "Plus Jakarta Sans", "Noto Sans Sinhala", -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 15px;
-      line-height: 1.55;
+      font-family: "Inter", "Noto Sans Sinhala", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14.5px;
+      line-height: 1.6;
+      letter-spacing: -0.011em;
       background-color: var(--bg-app);
       color: var(--text-primary);
       -webkit-font-smoothing: antialiased;
@@ -486,8 +487,8 @@
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063'
     };
 
-    const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
-    const REMOVED_ROOM_NAMES = new Set(['general hall', 'late night lounge', 'campus & tech', 'anime', 'safe confessions', 'honest advice']);
+    const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice', 'music']);
+    const REMOVED_ROOM_NAMES = new Set(['general hall', 'late night lounge', 'campus & tech', 'anime', 'safe confessions', 'honest advice', 'music & vibes']);
     const isRemovedRoom = (r) => {
       if (!r) return true;
       const id = String(r.id || '').toLowerCase();
@@ -496,7 +497,6 @@
     };
 
     const BUILTIN_ROOMS = [
-      { id: 'music', name: 'Music & Vibes', art: ART_MUSIC, profileImage: ART_MUSIC, desc: 'Late night playlists, tracks, singing & calm beats.', moodLabel: 'MUSIC' },
       { id: 'memes', name: 'Memes & Chaos', art: ART_MEME, profileImage: ART_MEME, desc: 'Light laughs, campus humor, GIFs & duels.', moodLabel: 'MEMES' }
     ];
 
@@ -1297,11 +1297,21 @@
         const q = searchQuery.toLowerCase();
         list = list.filter(p => (p.displayContent || '').toLowerCase().includes(q) || getRoom(p.roomId).name.toLowerCase().includes(q));
       }
+      const scorePost = (p) => {
+        const ageHours = Math.max(0.25, (Date.now() - new Date(p.created_at).getTime()) / 3600000);
+        const greats = p.reactions?.great || 0;
+        const comments = p.replies?.length || 0;
+        const votes = (p.pollVotes || []).reduce((x, y) => x + y, 0);
+        const views = p.views || 0;
+        const engagement = greats * 5 + comments * 8 + votes * 3 + Math.min(views, 500) * 0.2;
+        const freshBonus = ageHours < 6 ? 18 : ageHours < 24 ? 8 : 0;
+        const mediaBonus = (p.videoUrl ? 10 : p.photoUrl ? 6 : p.audioUrl ? 5 : 0);
+        return (engagement + freshBonus + mediaBonus) / Math.pow(ageHours + 2, 1.15);
+      };
       list.sort((a, b) => {
-        if (nav === 'trending') {
-          const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4;
-          const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4;
-          if (sbS !== sa) return sbS - sa;
+        if (nav === 'home' || nav === 'trending') {
+          const diff = scorePost(b) - scorePost(a);
+          if (Math.abs(diff) > 0.001) return diff;
         }
         return new Date(b.created_at) - new Date(a.created_at);
       });
@@ -1321,7 +1331,7 @@
     function renderSidebars() {
       const t = I18N[prefs.lang] || I18N.en;
       const allRooms = getAllRooms();
-      const sidebarRooms = allRooms.filter(r => r.id === 'music' || unlockedRoomIds.has(r.id) || followedRoomIds.has(r.id));
+      const sidebarRooms = allRooms.filter(r => r.id === 'memes' || unlockedRoomIds.has(r.id) || followedRoomIds.has(r.id));
       const unread = notifications.filter(n => !n.read).length;
       const myRoom = getPrimaryUnlockedRoom();
 
@@ -1400,12 +1410,7 @@
       const best = [...active].sort((a, b) => ((b.reactions?.great||0)*2 + b.replies.length) - ((a.reactions?.great||0)*2 + a.replies.length))[0];
 
       document.getElementById('rightSidebar').innerHTML = `
-        <div class="surface-card rounded-2xl p-4 space-y-2.5">
-          <div class="flex justify-between"><span class="text-xs font-bold uppercase tracking-wider text-dim">Mindful Streak</span><span class="font-mono-code text-[13px] font-bold text-accent-label">${streak.streakDays}d</span></div>
-          <div class="flex items-baseline justify-between"><span id="streakMinsText" class="text-lg font-extrabold text-main tabular-nums">${mins} / 30 min</span><span id="streakPaceText" class="text-xs text-emerald-label font-semibold">${mins<=30?'Healthy pace':'Take a breather'}</span></div>
-          <div class="h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden"><div id="streakBarFill" class="h-full bg-[var(--accent)]" style="width:${Math.min(100,Math.round(mins/30*100))}%"></div></div>
-          <p class="text-[13px] text-dim leading-relaxed">Keep sessions under 30 minutes daily to stay grounded.</p>
-        </div>
+
         <div class="surface-card rounded-2xl p-4 flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">${flatEmojiSvg(role[2], 24)}</div>
           <div><div class="text-xs font-bold uppercase tracking-wider text-dim">Your Quiet Role</div><div class="text-[15px] font-bold text-main">${role[0]}</div><div class="text-xs text-dim font-mono-code">${pts} / ${role[1]} kindness pts</div></div>
@@ -1756,7 +1761,7 @@
         </div>`;
         document.getElementById('composerMount').innerHTML = '';
         feed.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${getAllRooms().map(r => {
-          const isGen = r.id === 'music', fol = isGen || followedRoomIds.has(r.id);
+          const isGen = r.id === 'memes', fol = isGen || followedRoomIds.has(r.id);
           return `<div class="surface-card rounded-2xl overflow-hidden flex flex-col justify-between group">
             <button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-left flex-1 flex flex-col cursor-pointer w-full">
               <div class="relative aspect-[16/9] w-full bg-[#090b0f] overflow-hidden">
@@ -1984,8 +1989,17 @@
       renderComposerInto(document.getElementById('modalComposerMount'), composerTargetRoom, true);
     }
 
+    function checkMediaFilename(f) {
+      const nm = String(f?.name || '').toLowerCase();
+      if (/(porn|xxx|nude|nudes|sex|hentai|nsfw|boobs|dick|pussy|blowjob|onlyfans|xvideos|xnxx)/i.test(nm)) {
+        return 'Inappropriate media blocked automatically.';
+      }
+      return null;
+    }
+
     async function pickImg(f, isModal) {
       if (!f) return;
+      const badF = checkMediaFilename(f); if (badF) return toast(badF, 'err');
       if (f.size > MAX_FILE_BYTES) return toast('Max file size is 10 GB', 'warn');
       try {
         revokeUrl(compState.img?.preview); revokeUrl(compState.vid?.preview);
@@ -1995,6 +2009,7 @@
     }
     function pickVid(f, isModal) {
       if (!f) return;
+      const badF = checkMediaFilename(f); if (badF) return toast(badF, 'err');
       if (f.size > MAX_FILE_BYTES) return toast('Max video size is 10 GB', 'warn');
       if (f.size > 50*1024*1024) toast('Large video: browsers cannot compress GB videos to 1 MB; Supabase Free limits uploads to 50 MB.', 'warn');
       revokeUrl(compState.vid?.preview); revokeUrl(compState.img?.preview);
@@ -2353,10 +2368,37 @@
         <input id="crName" required maxlength="32" placeholder="Room name" class="w-full h-10 rounded-xl surface-elevated px-3 text-sm text-main">
         <textarea id="crDesc" rows="2" maxlength="120" placeholder="Short description" class="w-full rounded-xl surface-elevated p-3 text-sm text-main"></textarea>
         <input id="crMood" maxlength="20" placeholder="Badge label (e.g. MUSIC / MEMES)" class="w-full h-10 rounded-xl surface-elevated px-3 text-sm text-main">
-        <input id="crPass" type="password" required minlength="4" placeholder="Room Owner Password (min 4 chars)" class="w-full h-10 rounded-xl surface-elevated px-3 text-sm text-main">
+        <div class="space-y-1.5">
+          <input id="crPass" type="password" required minlength="8" maxlength="20" placeholder="Strong Password (8-20 chars: A-Z, a-z, 0-9, symbol)" class="w-full h-10 rounded-xl surface-elevated px-3 text-sm text-main">
+          <div id="crPassHints" class="grid grid-cols-2 gap-1 text-[11px] text-dim px-1">
+            <span data-pw="len">○ 8–20 characters</span>
+            <span data-pw="up">○ Uppercase (A–Z)</span>
+            <span data-pw="lo">○ Lowercase (a–z)</span>
+            <span data-pw="num">○ Number (0–9)</span>
+            <span data-pw="sym" class="col-span-2">○ Symbol (!@#$%...)</span>
+          </div>
+        </div>
         <button type="submit" class="w-full h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-sm font-bold cursor-pointer">Create Room</button>
       </form>`);
       wireRoomPhotoInputs();
+      const pwInp = document.getElementById('crPass');
+      if (pwInp) {
+        pwInp.oninput = () => {
+          const v = pwInp.value;
+          const setHint = (k, ok) => {
+            const el = document.querySelector(`#crPassHints [data-pw="${k}"]`);
+            if (!el) return;
+            el.className = ok ? 'text-emerald-label font-semibold' : 'text-dim';
+            if (k === 'sym') el.className += ' col-span-2';
+            el.textContent = (ok ? '✓ ' : '○ ') + el.textContent.slice(2);
+          };
+          setHint('len', v.length >= 8 && v.length <= 20);
+          setHint('up', /[A-Z]/.test(v));
+          setHint('lo', /[a-z]/.test(v));
+          setHint('num', /[0-9]/.test(v));
+          setHint('sym', /[^A-Za-z0-9]/.test(v));
+        };
+      }
       document.getElementById('createRoomForm').onsubmit = submitCreateRoom;
     }
     async function submitCreateRoom(e) {
@@ -2365,7 +2407,10 @@
       const desc = document.getElementById('crDesc').value.trim() || 'Community room curated by its owner.';
       const moodLabel = document.getElementById('crMood').value.trim() || 'COMMUNITY';
       const pass = document.getElementById('crPass').value.trim();
-      if (!name || pass.length < 4) return toast('Enter room name & min 4-char password', 'warn');
+      if (!name) return toast('Enter a room name', 'warn');
+      if (pass.length < 8 || pass.length > 20 || !/[A-Z]/.test(pass) || !/[a-z]/.test(pass) || !/[0-9]/.test(pass) || !/[^A-Za-z0-9]/.test(pass)) {
+        return toast('Password must be 8-20 chars with A-Z, a-z, 0-9 & symbol', 'err');
+      }
       const salt = Math.random().toString(36).slice(2, 12), hash = await sha256Hex(`${salt}::${pass}`);
       const room = { id: (name.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,24)||'room')+'-'+Date.now().toString(36).slice(-3), name, desc, moodLabel, coverImage: roomDraftCover, profileImage: roomDraftProfile, ownerPassSalt: salt, ownerPassHash: hash, isCustom: true };
       customRooms.push(room);
@@ -2820,16 +2865,7 @@
       splashTimer = setTimeout(hideSplash, 1200);
     }
 
-    // Streak tracker (throttled: saves every 30s only when visible)
-    let tickCount = 0;
-    setInterval(() => {
-      if (!document.hidden) {
-        streak.todaySeconds += 10;
-        tickCount++;
-        if (tickCount % 3 === 0) saveJ(KEYS.streak, streak);
-        updateStreakDom();
-      }
-    }, 10000);
+    // 30-min timer removed as requested
 
     // Realtime subscription (throttled so views/votes don't spam refetch)
     let rtTimer = null;
@@ -2848,12 +2884,133 @@
         .subscribe();
     }
 
+    const ONBOARD_KEY = 'sith_minds_onboarded_v1';
+    let currentAuthUser = null;
+
+    async function initAuthListener() {
+      if (!sb || !sb.auth) return;
+      try {
+        const { data } = await sb.auth.getUser();
+        currentAuthUser = data?.user || null;
+        sb.auth.onAuthStateChange((event, session) => {
+          currentAuthUser = session?.user || null;
+          if (event === 'SIGNED_IN') {
+            try { localStorage.setItem(ONBOARD_KEY, '1'); } catch {}
+            toast('Signed in! Minds stays 100% anonymous.');
+            if (unlockedRoomIds.size === 0) setTimeout(() => openCreateRoom(), 400);
+          }
+          renderSidebars();
+        });
+      } catch {}
+    }
+
+    const GOOGLE_G_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-1.5 3.6-5.4 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12S6.6 21.8 12 21.8c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/><path fill="#4285F4" d="M21.5 13.2c0-.5-.1-.9-.1-1.3H12v3.9h5.4c-.3 1.4-1.2 2.6-2.6 3.4l3 2.3c2.2-2 3.7-5 3.7-8.3z"/><path fill="#FBBC05" d="M6 12c0-.7.1-1.4.4-2L3.3 7.6C2.6 9 2.2 10.5 2.2 12s.4 3 1.1 4.4L6.4 14c-.3-.6-.4-1.3-.4-2z"/><path fill="#34A853" d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.3c-.8.6-2 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1L3.3 16.5c1.6 3.2 4.9 5.3 8.7 5.3z"/></svg>`;
+    const FB_F_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12Z"/></svg>`;
+
+    function openAuthModal(mode = 'signup') {
+      const isSignup = mode === 'signup';
+      showModal(isSignup ? 'Create your Minds account' : 'Sign in to Minds by SITH', 'Your personal identity is always hidden in the anonymous Minds feed.', `
+        <div class="space-y-4">
+          <div id="authStatusBox" class="hidden rounded-xl p-3 text-xs font-medium leading-relaxed border"></div>
+          <div class="space-y-2.5">
+            <button type="button" id="authGoogleBtn" class="w-full h-11 rounded-xl bg-white text-[#1f1f1f] border border-zinc-300 text-sm font-semibold flex items-center justify-center gap-2.5 hover:bg-zinc-50 transition shadow-sm cursor-pointer">
+              ${GOOGLE_G_SVG}
+              <span>Continue with Google</span>
+            </button>
+            <button type="button" id="authFbBtn" class="w-full h-11 rounded-xl surface-elevated border border-[var(--border-hover)] text-sm font-semibold text-main flex items-center justify-center gap-2.5 hover:border-[var(--accent)] transition cursor-pointer">
+              ${FB_F_SVG}
+              <span>Continue with Facebook</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-medium text-dim tracking-wider"><span class="flex-1 h-px bg-[var(--border-subtle)]"></span><span>OR</span><span class="flex-1 h-px bg-[var(--border-subtle)]"></span></div>
+          <form id="authEmailForm" class="space-y-2.5">
+            <input id="authEmail" type="email" required placeholder="Email address" class="w-full h-11 rounded-xl surface-elevated border border-[var(--border-subtle)] px-3.5 text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
+            <input id="authPass" type="password" required minlength="8" maxlength="20" placeholder="Password (8–20 characters)" class="w-full h-11 rounded-xl surface-elevated border border-[var(--border-subtle)] px-3.5 text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
+            <button type="submit" class="w-full h-11 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] font-bold text-sm transition cursor-pointer">${isSignup ? 'Sign Up with Email' : 'Log In'}</button>
+          </form>
+          <div class="flex items-center justify-between text-xs pt-1">
+            <button type="button" id="authSwitchBtn" class="text-accent-label font-semibold hover:underline cursor-pointer">${isSignup ? 'Already have an account? Log in' : 'Create a new account'}</button>
+            <button type="button" id="authAnonBtn" class="text-dim hover:text-main font-medium cursor-pointer">Browse anonymously →</button>
+          </div>
+        </div>`);
+
+      const showAuthMsg = (msg, isErr = true) => {
+        const b = document.getElementById('authStatusBox');
+        if (!b) return;
+        b.textContent = msg;
+        b.className = `rounded-xl p-3 text-xs font-medium leading-relaxed border ${isErr ? 'bg-amber-500/10 border-amber-500/35 text-amber-label' : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-label'}`;
+        b.classList.remove('hidden');
+      };
+
+      const markDone = () => { try { localStorage.setItem(ONBOARD_KEY, '1'); } catch {} };
+      const startOAuth = async (provider, label) => {
+        if (!sb?.auth) return showAuthMsg('Supabase Auth is not loaded.');
+        const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+        if (!isHttp) {
+          return showAuthMsg(`${label} Sign-In cannot redirect inside a local/preview frame. Host index.html on Vercel/Netlify/localhost and enable ${label} in Supabase Dashboard → Authentication → Providers.`);
+        }
+        try {
+          const { data, error } = await sb.auth.signInWithOAuth({
+            provider,
+            options: { redirectTo: window.location.origin + window.location.pathname, skipBrowserRedirect: false }
+          });
+          if (error) {
+            return showAuthMsg(`${label} Sign-In failed: ${error.message}. Enable ${label} in Supabase Dashboard → Authentication → Providers.`);
+          }
+          if (!data?.url) {
+            return showAuthMsg(`No OAuth URL returned. Check Supabase ${label} provider settings.`);
+          }
+          markDone();
+        } catch (err) {
+          showAuthMsg(`${label} Sign-In error: ` + (err?.message || 'Unknown error'));
+        }
+      };
+
+      document.getElementById('authGoogleBtn').onclick = () => startOAuth('google', 'Google');
+      document.getElementById('authFbBtn').onclick = () => startOAuth('facebook', 'Facebook');
+      document.getElementById('authSwitchBtn').onclick = () => openAuthModal(isSignup ? 'login' : 'signup');
+      document.getElementById('authAnonBtn').onclick = () => { markDone(); closeModal(); goNav('minds'); };
+      document.getElementById('authEmailForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!sb?.auth) return toast('Supabase Auth unavailable', 'err');
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPass').value;
+        if (isSignup) {
+          if (password.length < 8 || password.length > 20 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+            return toast('Use 8-20 chars with A-Z, a-z, 0-9 & symbol', 'err');
+          }
+          const { error } = await sb.auth.signUp({ email, password });
+          if (error) return toast('Sign up failed: ' + error.message, 'err');
+          markDone();
+          toast('Account created! Now create your room.');
+          openCreateRoom();
+        } else {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) return toast('Log in failed: ' + error.message, 'err');
+          markDone();
+          closeModal();
+          toast('Logged in! Minds stays anonymous.');
+        }
+      };
+    }
+
+    function maybeShowNewUserLogin() {
+      if (localStorage.getItem(ONBOARD_KEY) === '1') return;
+      if (currentAuthUser || unlockedRoomIds.size > 0 || myPostIds.size > 0) {
+        try { localStorage.setItem(ONBOARD_KEY, '1'); } catch {}
+        return;
+      }
+      openAuthModal('signup');
+    }
+    initAuthListener();
+
     // Boot
     renderAll();
     MediaStore.hydratePosts(posts).then((changed) => { if (changed) renderMain(); });
     fetchAll().then(() => {
       const pid = new URLSearchParams(location.search).get('post');
       if (pid && posts.some(x => x.id === pid)) jumpPost(pid);
+      else setTimeout(maybeShowNewUserLogin, 1300);
     });
   </script>
 </body>
