@@ -1073,6 +1073,21 @@
         });
         const rIds = new Set(parsedPosts.map(p => p.id));
         posts = [...posts.filter(p => String(p.id).startsWith('local-') && !rIds.has(p.id)), ...parsedPosts];
+
+        // Sync cross-device private messages if table exists
+        if (sbCaps.pmTable !== false) {
+          try {
+            const { data: pmRows, error: pmErr } = await sb.from('private_messages').select('*').order('created_at', { ascending: true }).limit(500);
+            if (pmErr && isMissingEndpoint(pmErr)) { sbCaps.pmTable = false; saveSbCaps(); }
+            else if (Array.isArray(pmRows)) {
+              const remotePms = pmRows.map(m => ({ id: m.id, roomId: m.room_id, threadId: m.thread_id, senderRole: m.sender_role, text: m.text, createdAt: m.created_at }));
+              const remoteIds = new Set(remotePms.map(x => x.id));
+              privateChats = [...privateChats.filter(x => String(x.id).startsWith('pm-') && !remoteIds.has(x.id)), ...remotePms];
+              saveJ(KEYS.chats, privateChats);
+            }
+          } catch {}
+        }
+
         renderAll();
       } catch {}
     }
@@ -2025,8 +2040,9 @@
     }
     function pickVid(f) {
       if (!f) return;
-      if (f.size > MAX_FILE_BYTES) return toast('Max video size is 10 GB', 'warn');
-      if (f.size > 50*1024*1024) toast('Large video: browsers cannot compress GB videos to 1 MB; Supabase Free limits uploads to 50 MB.', 'warn');
+      if (f.size > 50*1024*1024) {
+        return toast('Supabase Free limit is 50 MB per video. Please choose a smaller clip.', 'warn');
+      }
       revokeUrl(compState.vid?.preview); revokeUrl(compState.img?.preview);
       compState.vid = { blob: f, preview: URL.createObjectURL(f), ext: (f.name.split('.').pop()||'mp4').toLowerCase(), meta: `${(f.size/1048576).toFixed(1)} MB` };
       compState.img = null;
@@ -2466,6 +2482,22 @@
           unlockedRoomIds.add(target.id); saveJ(KEYS.unlocked, [...unlockedRoomIds]);
           closeModal(); enterRoom(target.id); return toast('Global Admin unlocked!');
         }
+        // Try server-side verification RPC first (when SQL setup is installed)
+        if (sb && sbCaps.verifyRpc !== false) {
+          try {
+            const { data: vData, error: vErr } = await sb.rpc('verify_room_owner', { p_room_name: nm, p_password: pw });
+            if (vErr && isMissingEndpoint(vErr)) { sbCaps.verifyRpc = false; saveSbCaps(); }
+            else if (Array.isArray(vData) && vData.length > 0 && vData[0]?.room_id) {
+              const verifiedId = vData[0].room_id;
+              const verifiedName = vData[0].room_name || nm;
+              unlockedRoomIds.add(verifiedId); saveJ(KEYS.unlocked, [...unlockedRoomIds]);
+              closeModal(); enterRoom(verifiedId); return toast(`Unlocked ${verifiedName}!`);
+            } else if (!vErr) {
+              const localTarget = getAllRooms().find(r => r.name.trim().toLowerCase() === nm);
+              if (localTarget && !localTarget.isCustom) return toast('Wrong password', 'err');
+            }
+          } catch {}
+        }
         const target = getAllRooms().find(r => r.name.trim().toLowerCase() === nm);
         if (!target || !target.ownerPassHash) return toast('Room not found or no password set', 'err');
         if (await sha256Hex(`${target.ownerPassSalt}::${pw}`) !== target.ownerPassHash) return toast('Wrong password', 'err');
@@ -2516,17 +2548,25 @@
       const threadTabs = (isOwner && tIds.length > 1)
         ? `<div class="flex flex-wrap gap-1.5">${tIds.map((tid, idx) => `<button type="button" data-action="select-pm-thread" data-room-id="${esc(rid)}" data-thread-id="${esc(tid)}" class="h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer ${tid===activeTid?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated border-[var(--border-subtle)] text-sub'}">Thread ${idx+1}</button>`).join('')}</div>`
         : '';
-      showModal(isOwner ? `${r.name} — Owner Inbox` : `Message ${r.name}`, 'Private local browser demo (not synced across devices yet).', `
+      showModal(isOwner ? `${r.name} — Owner Inbox` : `Message ${r.name}`, sb && sbCaps.pmTable !== false ? 'Synced live with Supabase across devices.' : 'Saved locally (run supabase_setup.sql to sync across devices).', `
         ${threadTabs}
         <div class="space-y-2 max-h-60 overflow-y-auto custom-scroll">${msgs.length ? msgs.map(m=>`<div class="surface-elevated rounded-xl p-2.5 text-xs"><strong class="text-accent-label">${m.senderRole==='owner'?esc(r.name)+' (Owner)':'Minds'}:</strong> ${esc(m.text)}</div>`).join('') : '<p class="text-xs text-dim py-6 text-center">No messages yet.</p>'}</div>
         ${activeTid && (!isBlocked || isOwner) ? `<form id="pmForm" class="flex gap-2"><input id="pmTxt" required maxlength="500" placeholder="Write private message..." class="flex-1 h-9 rounded-xl surface-elevated px-3 text-xs text-main"><button type="submit" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold cursor-pointer">Send</button></form>` : ''}`, isOwner);
       const f = document.getElementById('pmForm');
-      if (f) f.onsubmit = (e) => {
+      if (f) f.onsubmit = async (e) => {
         e.preventDefault();
         const txt = (document.getElementById('pmTxt')?.value || '').trim();
         if (!txt) return;
         const bad = checkSafety(txt); if (bad) return toast(bad, 'err');
-        privateChats.push({ id: 'pm-'+Date.now(), roomId: rid, threadId: activeTid, senderRole: isOwner?'owner':'visitor', text: txt, createdAt: new Date().toISOString() });
+        const msg = { id: 'pm-'+Date.now(), roomId: rid, threadId: activeTid, senderRole: isOwner?'owner':'visitor', text: txt, createdAt: new Date().toISOString() };
+        if (sb && sbCaps.pmTable !== false) {
+          try {
+            const { data, error } = await sb.from('private_messages').insert([{ room_id: rid, thread_id: activeTid, sender_role: msg.senderRole, text: txt }]).select().single();
+            if (error && isMissingEndpoint(error)) { sbCaps.pmTable = false; saveSbCaps(); }
+            else if (data?.id) { msg.id = data.id; msg.createdAt = data.created_at || msg.createdAt; }
+          } catch {}
+        }
+        privateChats.push(msg);
         saveJ(KEYS.chats, privateChats);
         openPrivateChat(rid);
       };
@@ -2937,6 +2977,16 @@
       sb.channel('minds-live')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, scheduleFetch)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'replies' }, scheduleFetch)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages' }, (payload) => {
+          const m = payload?.new;
+          if (!m || privateChats.some(x => x.id === m.id)) return;
+          privateChats.push({ id: m.id, roomId: m.room_id, threadId: m.thread_id, senderRole: m.sender_role, text: m.text, createdAt: m.created_at });
+          saveJ(KEYS.chats, privateChats);
+          if (unlockedRoomIds.has(m.room_id) && m.sender_role === 'visitor') {
+            pushNotif(`New private message in ${getRoom(m.room_id).name}`);
+            applyEnvironment(); renderSidebars();
+          }
+        })
         .subscribe();
     }
 
