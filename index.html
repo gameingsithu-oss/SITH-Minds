@@ -1275,7 +1275,8 @@
             const rem = rRows.map(r => ({ id: r.id, name: r.name, coverImage: r.cover_image, profileImage: (r.icon && r.icon.length > 4) ? r.icon : null, desc: r.description, moodLabel: r.mood_label, ownerPassSalt: r.owner_pass_salt, ownerPassHash: r.owner_pass_hash, isCustom: true }));
             const ids = new Set(rem.map(x => x.id));
             customRooms = [...customRooms.filter(x => !ids.has(x.id)), ...rem];
-            saveJ(KEYS.rooms, customRooms);
+            const roomSavedOk = saveJ(KEYS.rooms, customRooms);
+        if (!roomSavedOk) toast('Browser storage is full — try a smaller room photo', 'warn');
           }
         } catch {}
       }
@@ -2857,12 +2858,17 @@
     }
     async function pickRoomPhoto(f, target) {
       try {
-        const res = await compressImage(f, target === 'profile' ? 400 : 960);
+        const res = await compressImage(f, target === 'profile' ? 320 : 800);
         const remoteUrl = await uploadMedia(res.blob, 'rooms', res.ext);
-        const finalUrl = remoteUrl || await blobToDataUrl(res.blob);
+        let finalUrl = remoteUrl;
+        if (!finalUrl) {
+          // Extra compact fallback for localStorage quota safety
+          const small = await compressImage(f, target === 'profile' ? 200 : 520);
+          finalUrl = await blobToDataUrl(small.blob);
+        }
         if (target === 'profile') { roomDraftProfile = finalUrl; const el = document.getElementById('roomProfPreviewImg'); if (el) el.src = finalUrl; }
         else { roomDraftCover = finalUrl; const el = document.getElementById('roomCoverPreviewImg'); if (el) el.src = finalUrl; }
-        toast(remoteUrl ? 'Room photo uploaded!' : 'Photo attached locally (upload bucket unavailable)', remoteUrl ? 'ok' : 'warn');
+        toast(remoteUrl ? 'Room photo uploaded!' : 'Photo saved compactly for local storage', remoteUrl ? 'ok' : 'warn');
       } catch { toast('Could not load that image', 'err'); }
     }
 
@@ -3579,6 +3585,7 @@
                   <input id="veEndInput" type="range" min="0" max="10" step="0.1" value="10" class="me-slider" />
                 </div>
               </div>
+              <div id="veSizeNote" class="text-[11px] font-mono-code text-dim text-center"></div>
             </div>
 
             <!-- TAB 2: LOOK -->
@@ -3743,7 +3750,19 @@
         bar.style.width = Math.max(2, endPct - startPct) + '%';
         overlay.querySelector('#veTrimLblStart').textContent = `${state.start.toFixed(1)}s`;
         overlay.querySelector('#veTrimLblEnd').textContent = `${state.end.toFixed(1)}s`;
-        overlay.querySelector('#veTrimLblDur').textContent = `Length: ${Math.max(0, state.end - state.start).toFixed(1)}s`;
+        const segLen = Math.max(0, state.end - state.start);
+        overlay.querySelector('#veTrimLblDur').textContent = `Length: ${segLen.toFixed(1)}s`;
+        const sizeNote = overlay.querySelector('#veSizeNote');
+        if (sizeNote) {
+          const estMb = ((segLen / Math.max(0.1, state.speed)) * 2.65) / 8; // ~2.5 Mbps video + audio
+          if (estMb > 48) {
+            sizeNote.className = 'text-[11px] font-semibold text-amber-label text-center';
+            sizeNote.textContent = `Est. ${estMb.toFixed(1)} MB — cut shorter to stay under 50 MB for online upload`;
+          } else {
+            sizeNote.className = 'text-[11px] font-mono-code text-dim text-center';
+            sizeNote.textContent = `Est. size: ~${Math.max(0.2, estMb).toFixed(1)} MB`;
+          }
+        }
       };
 
       let activeCapStream = null;
@@ -3760,6 +3779,10 @@
           try { recorder.stop(); } catch {}
         }
         stopActiveStream();
+        if (overlay._exportAudioCtx) {
+          try { overlay._exportAudioCtx.close(); } catch {}
+          overlay._exportAudioCtx = null;
+        }
         if (rafId) cancelAnimationFrame(rafId);
         try { srcVid.pause(); } catch {}
         overlay.remove();
@@ -3946,11 +3969,39 @@
 
         const cStream = canvas.captureStream(30);
         activeCapStream = cStream;
-        if (!state.muted && typeof srcVid.captureStream === 'function') {
-          try {
-            const vStream = srcVid.captureStream();
-            vStream.getAudioTracks().forEach(tr => cStream.addTrack(tr));
-          } catch {}
+        if (!state.muted) {
+          let addedAudio = false;
+          if (typeof srcVid.captureStream === 'function') {
+            try {
+              const vStream = srcVid.captureStream();
+              const aTracks = vStream.getAudioTracks();
+              if (aTracks && aTracks.length) {
+                aTracks.forEach(tr => cStream.addTrack(tr));
+                addedAudio = true;
+              }
+            } catch {}
+          }
+          // Fallback for Safari / Firefox via Web Audio MediaStreamDestination
+          if (!addedAudio) {
+            try {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) {
+                if (!overlay._exportAudioCtx) {
+                  const actx = new AC();
+                  const srcNode = actx.createMediaElementSource(srcVid);
+                  const destNode = actx.createMediaStreamDestination();
+                  srcNode.connect(destNode);
+                  srcNode.connect(actx.destination);
+                  overlay._exportAudioCtx = actx;
+                  overlay._exportAudioDest = destNode;
+                }
+                if (overlay._exportAudioCtx.state === 'suspended') {
+                  overlay._exportAudioCtx.resume().catch(() => {});
+                }
+                overlay._exportAudioDest.stream.getAudioTracks().forEach(tr => cStream.addTrack(tr));
+              }
+            } catch {}
+          }
         }
 
         const chunks = [];
