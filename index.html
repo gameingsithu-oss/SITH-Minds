@@ -154,8 +154,10 @@
     .video-feed-wrap {
       position: relative;
       background: #050608;
-      border-radius: 0.75rem;
+      border-radius: 0.9rem;
       overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
     }
     .video-feed-wrap video {
       display: block;
@@ -179,6 +181,147 @@
     }
     .fab-center {
       box-shadow: 0 6px 20px rgba(250, 208, 0, 0.32);
+    }
+
+    /* TikTok-style One-Post-Per-Screen Snap Feed (zero peek) */
+    :root { --sticky-h: 112px; }
+    html.snap-feed-active {
+      scroll-snap-type: y mandatory;
+      scroll-padding-top: var(--sticky-h);
+    }
+    .tiktok-feed-mode {
+      display: flex;
+      flex-direction: column;
+      gap: 0 !important;
+      margin-top: 0 !important;
+    }
+    #contextBannerMount:empty,
+    #composerMount:empty {
+      display: none !important;
+      margin: 0 !important;
+    }
+    #feedMount.tiktok-feed-mode {
+      margin-top: 0 !important;
+    }
+    .tiktok-feed-mode > * + * {
+      margin-top: 0 !important;
+    }
+    .tiktok-feed-mode > article[data-post-id] {
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      scroll-margin-top: var(--sticky-h);
+      height: calc(100dvh - var(--sticky-h));
+      max-height: calc(100dvh - var(--sticky-h));
+      overflow: hidden;
+      margin: 0 !important;
+      padding: 10px 4px 12px 4px !important;
+      display: flex;
+      flex-direction: column;
+      gap: 8px !important;
+      justify-content: space-between;
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      box-shadow: none;
+      background-color: var(--bg-app);
+    }
+    .tiktok-feed-mode > article[data-post-id] > * {
+      width: 100%;
+    }
+    .tiktok-feed-mode > article[data-post-id] > .post-body-slot {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tiktok-feed-mode > article[data-post-id] > .post-body-slot > p {
+      flex-shrink: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tiktok-feed-mode > article[data-post-id] .video-feed-wrap {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tiktok-feed-mode > article[data-post-id] .video-feed-wrap video {
+      width: 100%;
+      height: 100%;
+      max-height: 100% !important;
+      object-fit: contain;
+    }
+    .tiktok-feed-mode > article[data-post-id] > .post-action-bar {
+      flex-shrink: 0;
+    }
+    .tiktok-feed-mode > article[data-post-id] > .post-header-row {
+      flex-shrink: 0;
+    }
+    .tiktok-feed-mode > article[data-post-id] > [data-replies-drawer]:not(.hidden) {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 1023px) {
+      .tiktok-feed-mode > article[data-post-id] {
+        height: calc(100dvh - var(--sticky-h) - 64px);
+        max-height: calc(100dvh - var(--sticky-h) - 64px);
+        padding: 8px 0 10px 0 !important;
+      }
+    }
+    /* Official Full-Card Inline PiP Comment Mode */
+    .post-inline-comments-box {
+      display: flex;
+      flex-direction: column;
+      border-radius: 1rem;
+      border: 1px solid var(--border-hover);
+      background: linear-gradient(180deg, rgba(22, 26, 36, 0.98) 0%, var(--bg-surface) 100%);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+      overflow: hidden;
+      flex: 1 1 0%;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+    }
+    html.light .post-inline-comments-box {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.10);
+    }
+    .pip-mini-vid {
+      width: 136px;
+      height: 84px;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #000;
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      position: relative;
+      flex-shrink: 0;
+    }
+    @media (min-width: 640px) {
+      .pip-mini-vid {
+        width: 176px;
+        height: 104px;
+      }
+    }
+    .pip-mini-vid video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .tiktok-feed-mode > .snap-end-card {
+      scroll-snap-align: start;
+      scroll-margin-top: var(--sticky-h);
+      margin-top: 12px !important;
     }
   </style>
   <script>
@@ -226,13 +369,13 @@
   </header>
 
   <!-- Main 3-Column Layout -->
-  <div class="max-w-[1380px] mx-auto px-4 lg:px-6 flex gap-6 pb-28 lg:pb-10">
+  <div id="appOuterGrid" class="max-w-[1380px] mx-auto px-4 lg:px-6 flex gap-6 pb-28 lg:pb-10">
     <!-- Left Sidebar (Desktop) -->
     <aside id="leftSidebar" class="hidden lg:flex flex-col w-[256px] shrink-0 sticky top-0 h-screen py-5 pr-4 border-r border-[var(--border-subtle)] justify-between"></aside>
 
     <!-- Center Feed -->
     <main class="flex-1 min-w-0 pt-0 pb-5 space-y-4">
-      <div class="sticky top-14 lg:top-0 z-30 -mx-4 px-4 lg:mx-0 lg:px-0 py-3 surface-header backdrop-blur-md border-b border-[var(--border-subtle)] space-y-2.5">
+      <div id="feedStickyHeader" class="sticky top-14 lg:top-0 z-30 -mx-4 px-4 lg:mx-0 lg:px-0 py-3 surface-header backdrop-blur-md border-b border-[var(--border-subtle)] space-y-2.5">
         <div class="flex items-center gap-2.5">
           <div class="relative flex-1">
             <span id="searchIconMount" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-dim pointer-events-none"></span>
@@ -249,8 +392,7 @@
       <div id="feedMount" class="space-y-4"></div>
     </main>
 
-    <!-- Right Sidebar (Desktop XL) -->
-    <aside id="rightSidebar" class="hidden xl:flex flex-col w-[290px] shrink-0 sticky top-0 h-screen py-5 pl-5 border-l border-[var(--border-subtle)] gap-4 overflow-y-auto custom-scroll"></aside>
+    <!-- Right Sidebar removed for clean wide feed -->
   </div>
 
   <!-- Mobile Lo-Fi Mini Bar -->
@@ -278,6 +420,16 @@
       <button id="lightboxClose" type="button" aria-label="Close preview" class="w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 cursor-pointer"></button>
     </div>
     <img id="lightboxImg" src="" alt="Full preview" class="max-w-full max-h-[90vh] rounded-xl object-contain" />
+  </div>
+
+  <!-- PC Floating Feed Scroll Arrows (TikTok-style) -->
+  <div id="pcScrollArrows" class="hidden lg:flex fixed right-5 top-1/2 -translate-y-1/2 z-30 flex-col gap-2">
+    <button type="button" data-action="scroll-feed-prev" aria-label="Previous post" title="Previous post" class="w-9 h-9 rounded-full surface-card hover:border-[var(--accent)] hover:text-accent-label text-sub flex items-center justify-center shadow-lg transition cursor-pointer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="m18 15-6-6-6 6"/></svg>
+    </button>
+    <button type="button" data-action="scroll-feed-next" aria-label="Next post" title="Next post" class="w-9 h-9 rounded-full surface-card hover:border-[var(--accent)] hover:text-accent-label text-sub flex items-center justify-center shadow-lg transition cursor-pointer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
   </div>
 
   <!-- Toast -->
@@ -658,6 +810,31 @@
 
     // Comment drawer state (ALL collapsed by default — opens only when Brain/Mind icon is clicked)
     let openReplies = new Set();
+    function syncStickyHeight() {
+      const hdr = document.getElementById('feedStickyHeader');
+      if (!hdr) return;
+      const topGap = window.matchMedia('(min-width: 1024px)').matches ? 0 : 56; // mobile header h-14 = 56px
+      const h = Math.ceil(hdr.getBoundingClientRect().height) + topGap;
+      if (h > 40) document.documentElement.style.setProperty('--sticky-h', h + 'px');
+      return h;
+    }
+    function scrollFeedPost(dir) {
+      const cards = Array.from(document.querySelectorAll('#feedMount article[data-post-id]'));
+      if (!cards.length) { window.scrollBy({ top: dir * Math.round(window.innerHeight * 0.85), behavior: 'smooth' }); return; }
+      const headerOffset = syncStickyHeight() || (window.matchMedia('(min-width: 1024px)').matches ? 112 : 168);
+      let curIdx = 0, bestDist = Infinity;
+      cards.forEach((el, i) => {
+        const dist = Math.abs(el.getBoundingClientRect().top - headerOffset);
+        if (dist < bestDist) { bestDist = dist; curIdx = i; }
+      });
+      const nextIdx = Math.max(0, Math.min(cards.length - 1, curIdx + dir));
+      const target = cards[nextIdx];
+      document.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
+      const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerOffset);
+      window.scrollTo({ top, behavior: 'smooth' });
+      scheduleSyncActiveVideo(380);
+      setTimeout(syncActiveFeedVideo, 680);
+    }
     let replyDrafts = {};
     let replyToTarget = {}; // { [postId]: { id: replyId, snippet: string } | null }
     let revealedCws = new Set();
@@ -1203,7 +1380,7 @@
        5. GLOBAL VIDEO AUTOPLAY + PERSISTENT SOUND/MUTE LOGIC
     ===================================================================== */
     function syncAllVideoMuteIcons() {
-      document.querySelectorAll('video[data-feed-video]').forEach(vid => {
+      document.querySelectorAll('video[data-feed-video], .pip-mini-vid video').forEach(vid => {
         vid.muted = videosMuted;
       });
       document.querySelectorAll('[data-action="toggle-video-mute"]').forEach(btn => {
@@ -1228,28 +1405,77 @@
       toast(videosMuted ? 'Video sound muted' : 'Video sound ON for all videos');
     }
 
+    let scrollVidTimer = null;
+    function pauseAllOtherVideos(exceptEl = null) {
+      document.querySelectorAll('video').forEach(v => {
+        if (v !== exceptEl && !v.paused) {
+          try { v.pause(); } catch {}
+        }
+      });
+    }
+
+    function playVideoSafely(vid) {
+      if (!vid) return;
+      pauseAllOtherVideos(vid);
+      vid.muted = videosMuted;
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => {});
+        });
+      }
+    }
+
+    function syncActiveFeedVideo() {
+      if (isModalOpen()) return;
+      const cards = Array.from(document.querySelectorAll('#feedMount article[data-post-id]'));
+      if (!cards.length) return;
+      const topBound = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 112;
+      const botBound = window.innerHeight - (window.matchMedia('(min-width: 1024px)').matches ? 0 : 64);
+      const centerY = (topBound + botBound) / 2;
+
+      let activeCard = null, bestScore = -1;
+      cards.forEach(card => {
+        const rect = card.getBoundingClientRect();
+        const visTop = Math.max(rect.top, topBound);
+        const visBot = Math.min(rect.bottom, botBound);
+        const visH = Math.max(0, visBot - visTop);
+        if (visH <= 0) return;
+        const cardCenter = (rect.top + rect.bottom) / 2;
+        const distPenalty = Math.abs(cardCenter - centerY) * 0.05;
+        const score = visH - distPenalty;
+        if (score > bestScore) { bestScore = score; activeCard = card; }
+      });
+
+      if (!activeCard) { pauseAllOtherVideos(null); return; }
+      const pid = activeCard.dataset.postId;
+      const activeVid = openReplies.has(pid)
+        ? activeCard.querySelector('.pip-mini-vid video')
+        : activeCard.querySelector('video[data-feed-video]');
+
+      if (activeVid) {
+        if (activeVid.paused) playVideoSafely(activeVid);
+        else pauseAllOtherVideos(activeVid);
+      } else {
+        pauseAllOtherVideos(null);
+      }
+    }
+
+    function scheduleSyncActiveVideo(delay = 90) {
+      clearTimeout(scrollVidTimer);
+      scrollVidTimer = setTimeout(syncActiveFeedVideo, delay);
+    }
+
     function observeAutoplayVideos() {
       if (videoAutoObserver) videoAutoObserver.disconnect();
-      if (!('IntersectionObserver' in window)) return;
-      videoAutoObserver = new IntersectionObserver(entries => {
-        entries.forEach(en => {
-          const vid = en.target;
-          if (en.isIntersecting && en.intersectionRatio >= 0.5) {
-            vid.muted = videosMuted;
-            const playPromise = vid.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-              playPromise.catch(() => {
-                // If browser blocks unmuted autoplay before interaction, gracefully start muted
-                vid.muted = true;
-                vid.play().catch(() => {});
-              });
-            }
-          } else {
-            if (!vid.paused) vid.pause();
-          }
-        });
-      }, { threshold: [0, 0.5, 0.8] });
-      document.querySelectorAll('video[data-feed-video]').forEach(v => videoAutoObserver.observe(v));
+      if ('IntersectionObserver' in window) {
+        videoAutoObserver = new IntersectionObserver(() => {
+          scheduleSyncActiveVideo(80);
+        }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+        document.querySelectorAll('#feedMount article[data-post-id]').forEach(el => videoAutoObserver.observe(el));
+      }
+      scheduleSyncActiveVideo(120);
     }
 
     /* =====================================================================
@@ -1346,15 +1572,7 @@
       return list;
     }
 
-    function updateStreakDom() {
-      const mins = Math.floor(streak.todaySeconds / 60);
-      const minsEl = document.getElementById('streakMinsText');
-      const paceEl = document.getElementById('streakPaceText');
-      const fillEl = document.getElementById('streakBarFill');
-      if (minsEl) minsEl.textContent = `${mins} / 30 min`;
-      if (paceEl) paceEl.textContent = mins <= 30 ? 'Healthy pace' : 'Take a breather';
-      if (fillEl) fillEl.style.width = `${Math.min(100, Math.round(mins / 30 * 100))}%`;
-    }
+    function updateStreakDom() { /* right sidebar removed */ }
 
     function renderSidebars() {
       const t = I18N[prefs.lang] || I18N.en;
@@ -1437,29 +1655,7 @@
       const top = [...active].sort((a, b) => (b.replies.length * 3 + b.views) - (a.replies.length * 3 + a.views)).slice(0, 4);
       const best = [...active].sort((a, b) => ((b.reactions?.great||0)*2 + b.replies.length) - ((a.reactions?.great||0)*2 + a.replies.length))[0];
 
-      document.getElementById('rightSidebar').innerHTML = `
-        <div class="surface-card rounded-2xl p-4 space-y-2.5">
-          <div class="flex justify-between"><span class="text-xs font-bold uppercase tracking-wider text-dim">Mindful Streak</span><span class="font-mono-code text-[13px] font-bold text-accent-label">${streak.streakDays}d</span></div>
-          <div class="flex items-baseline justify-between"><span id="streakMinsText" class="text-lg font-extrabold text-main tabular-nums">${mins} / 30 min</span><span id="streakPaceText" class="text-xs text-emerald-label font-semibold">${mins<=30?'Healthy pace':'Take a breather'}</span></div>
-          <div class="h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden"><div id="streakBarFill" class="h-full bg-[var(--accent)]" style="width:${Math.min(100,Math.round(mins/30*100))}%"></div></div>
-          <p class="text-[13px] text-dim leading-relaxed">Keep sessions under 30 minutes daily to stay grounded.</p>
-        </div>
-        <div class="surface-card rounded-2xl p-4 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">${flatEmojiSvg(role[2], 24)}</div>
-          <div><div class="text-xs font-bold uppercase tracking-wider text-dim">Your Quiet Role</div><div class="text-[15px] font-bold text-main">${role[0]}</div><div class="text-xs text-dim font-mono-code">${pts} / ${role[1]} kindness pts</div></div>
-        </div>
-        <div class="surface-card rounded-2xl p-4 space-y-3">
-          <div class="grid grid-cols-2 gap-2 text-center">
-            <div class="surface-elevated rounded-xl py-2.5"><div class="text-lg font-extrabold text-main">${allRooms.length}</div><div class="text-xs text-dim">Rooms</div></div>
-            <div class="surface-elevated rounded-xl py-2.5"><div class="text-lg font-extrabold text-main">${active.length}</div><div class="text-xs text-dim">Active</div></div>
-          </div>
-          <button type="button" data-action="open-digest" class="w-full h-10 rounded-xl bg-[var(--accent-soft)] text-accent-label text-[13px] font-bold flex items-center justify-center gap-1.5 hover:brightness-110 cursor-pointer">${ic('sparkles','w-4 h-4')}<span>Open 3-Hour Digest</span></button>
-        </div>
-        ${best ? `<button type="button" data-action="jump-post" data-post-id="${esc(best.id)}" class="surface-card rounded-2xl p-4 text-left space-y-2 accent-card-hover cursor-pointer"><div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent-label">${ic('trophy','w-3.5 h-3.5')}<span>Best of Minds</span></div><p class="text-[13.5px] text-sub line-clamp-3">${esc((best.displayContent||'').replace(/\[e:[a-z]+\]/g,'') || 'Community highlight')}</p><div class="text-xs font-mono-code text-dim">${best.reactions?.great || 0} Great · ${replyLabel(best.replies.length)}</div></button>` : ''}
-        <div class="surface-card rounded-2xl p-4 space-y-2.5 mb-4">
-          <div class="text-xs font-bold uppercase tracking-wider text-dim">Active Highlights</div>
-          ${top.length ? top.map((p,i)=>`<button type="button" data-action="jump-post" data-post-id="${esc(p.id)}" class="w-full text-left flex items-start gap-2.5 p-2 rounded-lg hover-surface cursor-pointer"><span class="font-mono-code text-[13px] font-bold text-accent-label">0${i+1}</span><div class="min-w-0 flex-1"><p class="text-[13.5px] text-sub line-clamp-2 leading-snug">${esc((p.displayContent||'').replace(/\[e:[a-z]+\]/g,'') || 'Voice / media post')}</p><span class="text-xs font-mono-code text-dim">${replyLabel(p.replies.length)}</span></div></button>`).join('') : '<p class="text-xs text-dim">No active threads yet.</p>'}
-        </div>`;
+
 
       // Mobile Bottom Nav: 1.Home  2.Rooms  3.(+)  4.Minds  5.Profile
       document.getElementById('mobileBottomNav').innerHTML = `
@@ -1648,24 +1844,123 @@
         </form>` : '')}`;
     }
 
+    function renderInlinePipComments(p, videoSrc) {
+      const pipVidId = 'pipvid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
+      const repTarget = replyToTarget[p.id];
+      const commentsHtml = p.replies.length ? renderReplyTree(p, null, 0) : '<p class="text-xs text-dim text-center py-6">No mind comments yet — start the thread.</p>';
+      const inputHtml = (p.roomId !== 'minds' && !hasOwnRoom())
+        ? `<div class="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
+             <span class="text-sub font-medium">Room එකක comment කරන්න ඔයාට Room එකක් තියෙන්න ඕනේ.</span>
+             <button type="button" data-action="open-create-room" class="h-7 px-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold cursor-pointer">+ Create Room</button>
+           </div>`
+        : (!isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-1.5">
+            ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
+            <div class="flex gap-2">
+              <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 h-9 rounded-xl surface-elevated px-3 text-xs sm:text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
+              <button type="submit" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
+            </div>
+          </form>` : '');
+
+      return `
+        <div class="post-inline-comments-box">
+          <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-subtle)] shrink-0 bg-black/15">
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 text-[15px] font-extrabold tracking-tight text-main">${mindBrainSvg('w-5 h-5 text-accent-label')}<span>Comments</span><span class="pip-comments-count px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-accent-label text-[11px] font-mono-code font-bold">${p.replies.length}</span></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-dim truncate">${esc(getRoom(p.roomId).name)}</span>
+                <span class="text-dim/40">•</span>
+                <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" class="h-6 px-2.5 rounded-full border border-[var(--border-hover)] bg-[var(--bg-elevated)] text-[11px] font-semibold text-sub hover:text-main hover:border-[var(--accent)] transition cursor-pointer">← Back to video</button>
+              </div>
+            </div>
+            ${videoSrc ? `<div class="pip-mini-vid group">
+              <video id="${pipVidId}" src="${esc(videoSrc)}" loop playsinline autoplay ${videosMuted?'muted':''}></video>
+              <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" aria-label="Expand video" title="Tap to expand video" class="absolute inset-0 w-full h-full cursor-pointer bg-gradient-to-t from-black/50 via-transparent to-transparent"></button>
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold tracking-wider uppercase text-white pointer-events-none">Playing</span>
+              <button type="button" data-action="toggle-video-mute" data-video-id="${pipVidId}" aria-label="Toggle sound" class="absolute bottom-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/75 border border-white/15 text-white flex items-center justify-center hover:bg-black cursor-pointer">${ic(videosMuted?'volX':'volOn','w-3 h-3')}</button>
+            </div>` : ''}
+          </div>
+          <div class="pip-comments-scroll flex-1 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-2.5">${commentsHtml}</div>
+          <div class="pip-comments-footer p-3 border-t border-[var(--border-subtle)] bg-black/15 shrink-0">${inputHtml}</div>
+        </div>`;
+    }
+
     function updatePostCommentsDom(pid, focusInput = false) {
       const p = posts.find(x => x.id === pid);
       if (!p) return;
       const isExp = openReplies.has(pid);
-      const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\\"');
+      const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\"');
+      const videoSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
+      const origVidId = 'vid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
+      const pipVidId = 'pipvid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
+      const oldOrigVid = document.getElementById(origVidId);
+      const oldPipVid = document.getElementById(pipVidId);
+      const savedTime = oldPipVid ? (oldPipVid.currentTime || 0) : (oldOrigVid ? (oldOrigVid.currentTime || 0) : 0);
+
       document.querySelectorAll(`[data-action="toggle-replies"][data-post-id="${safeId}"]`).forEach(btn => {
+        if (btn.closest('.post-inline-comments-box')) return;
         btn.className = `h-9 px-3 rounded-xl flex items-center gap-1.5 border text-xs font-bold transition cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}`;
         btn.setAttribute('aria-label', `Toggle comments (${p.replies.length})`);
         btn.innerHTML = `${mindBrainSvg('w-5 h-5')}<span>${p.replies.length > 0 ? p.replies.length : 'Minds'}</span>`;
       });
+
+      document.querySelectorAll(`article[data-post-id="${safeId}"] .post-body-slot`).forEach(bodySlot => {
+        bodySlot.classList.toggle('hidden', isExp);
+      });
+      document.querySelectorAll(`[data-video-slot="${safeId}"]`).forEach(slot => {
+        slot.classList.toggle('hidden', isExp);
+        if (isExp && oldOrigVid) { try { oldOrigVid.pause(); } catch {} }
+      });
+
       document.querySelectorAll(`[data-replies-drawer="${safeId}"]`).forEach(drawer => {
         if (isExp) {
-          drawer.className = 'pt-3 space-y-2.5 border-t border-[var(--border-subtle)]';
-          drawer.innerHTML = renderRepliesDrawerInner(p);
+          const existingBox = drawer.querySelector('.post-inline-comments-box');
+          if (existingBox && !drawer.classList.contains('hidden')) {
+            // Patch comments IN-PLACE so the playing mini PiP video never flickers or restarts!
+            const cntEl = existingBox.querySelector('.pip-comments-count');
+            if (cntEl) cntEl.textContent = String(p.replies.length);
+            const scEl = existingBox.querySelector('.pip-comments-scroll');
+            if (scEl) {
+              scEl.innerHTML = p.replies.length ? renderReplyTree(p, null, 0) : '<p class="text-xs text-dim text-center py-6">No mind comments yet — start the thread.</p>';
+              scEl.scrollTop = scEl.scrollHeight;
+            }
+            const ftEl = existingBox.querySelector('.pip-comments-footer');
+            if (ftEl) {
+              const repTarget = replyToTarget[p.id];
+              ftEl.innerHTML = (p.roomId !== 'minds' && !hasOwnRoom())
+                ? `<div class="surface-elevated rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
+                     <span class="text-sub font-medium">Room එකක comment කරන්න ඔයාට Room එකක් තියෙන්න ඕනේ.</span>
+                     <button type="button" data-action="open-create-room" class="h-7 px-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold cursor-pointer">+ Create Room</button>
+                   </div>`
+                : (!isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-1.5">
+                    ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
+                    <div class="flex gap-2">
+                      <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 h-9 rounded-xl surface-elevated px-3 text-xs sm:text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
+                      <button type="submit" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
+                    </div>
+                  </form>` : '');
+            }
+            if (focusInput) existingBox.querySelector(`[data-reply-input="${safeId}"]`)?.focus();
+            return;
+          }
+          drawer.className = '';
+          drawer.innerHTML = renderInlinePipComments(p, videoSrc);
+          const pv = drawer.querySelector('#' + pipVidId);
+          if (pv) {
+            const applyTime = () => { if (savedTime > 0 && isFinite(savedTime)) { try { pv.currentTime = savedTime; } catch {} } };
+            pv.addEventListener('loadedmetadata', applyTime, { once: true });
+            playVideoSafely(pv);
+          }
           if (focusInput) drawer.querySelector(`[data-reply-input="${safeId}"]`)?.focus();
         } else {
           drawer.className = 'hidden';
           drawer.innerHTML = '';
+          const ov = document.getElementById(origVidId);
+          if (ov) {
+            if (savedTime > 0 && isFinite(savedTime)) { try { ov.currentTime = savedTime; } catch {} }
+            playVideoSafely(ov);
+          }
         }
       });
     }
@@ -1688,8 +1983,9 @@
       const vidId = 'vid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
       const repTarget = replyToTarget[p.id];
 
-      const avatarHtml = p.postedAsOwner && !isMinds
-        ? `<div class="w-9 h-9 rounded-full overflow-hidden border-2 border-[var(--accent)] shrink-0 bg-[var(--bg-elevated)]">${roomAvatarImg(r,'w-full h-full object-cover')}</div>`
+      const isFollowedRoom = !isMinds && followedRoomIds.has(r.id);
+      const avatarHtml = !isMinds
+        ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" aria-label="Open ${esc(r.name)}" class="w-9 h-9 rounded-full overflow-hidden border-2 border-[var(--accent)] shrink-0 bg-[var(--bg-elevated)] cursor-pointer hover:scale-105 transition">${roomAvatarImg(r,'w-full h-full object-cover')}</button>`
         : mindsAvatarHtml('md');
 
       const photoSrc = resolveMediaSrc(p.photoUrl, p.photoRef);
@@ -1698,15 +1994,18 @@
 
       return `
         <article data-post-id="${esc(p.id)}" class="surface-card rounded-2xl p-4 sm:p-5 space-y-3.5">
-          <div class="flex items-start justify-between gap-3">
+          <div class="post-header-row flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
               ${avatarHtml}
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[15px] font-bold text-main">${p.postedAsOwner && !isMinds ? esc(r.name) : 'Minds'}</span>
+                  ${!isMinds
+                    ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[15px] font-bold text-main hover:text-accent-label cursor-pointer">${p.postedAsOwner ? esc(r.name) : 'Minds'}</button>`
+                    : `<span class="text-[15px] font-bold text-main">Minds</span>`}
                   ${p.postedAsOwner && !isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-extrabold">Owner</span>' : ''}
                   ${p.isMine && !(p.postedAsOwner && !isMinds) ? '<span class="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold">You</span>' : ''}
-                  ${!activeRoomId && nav !== 'minds' ? `<button type="button" data-action="${isMinds?'go-nav':'enter-room'}" data-nav="minds" data-room-id="${esc(r.id)}" class="text-[13px] text-dim hover:text-accent-label cursor-pointer">in ${esc(r.name)}</button>` : ''}
+                  ${!activeRoomId && nav !== 'minds' && !isMinds ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[13px] text-dim hover:text-accent-label cursor-pointer">in ${esc(r.name)}</button>` : ''}
+                  ${!isMinds && !activeRoomId ? `<button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="ml-1 h-6 px-2.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${isFollowedRoom ? 'border-[var(--border-hover)] surface-elevated text-sub hover:text-main' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)]'}">${isFollowedRoom ? 'Following' : 'Follow'}</button>` : ''}
                 </div>
                 <div class="text-xs text-dim font-mono-code flex items-center gap-2">
                   <span>${timeAgo(p.created_at)}</span>
@@ -1726,16 +2025,23 @@
 
           ${p.contentWarning ? `<button type="button" data-action="toggle-cw" data-post-id="${esc(p.id)}" class="w-full surface-elevated rounded-xl px-3 py-2 flex justify-between text-xs border border-amber-500/30 cursor-pointer"><span class="flex items-center gap-2 text-amber-label font-semibold">${ic('shield','w-4 h-4')}CW: ${esc(p.contentWarning)}</span><span class="text-sub font-bold">${cwHidden?'Reveal':'Hide'}</span></button>` : ''}
 
-          <div class="${cwHidden ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
+          <div class="post-body-slot ${isExp ? 'hidden' : ''} ${cwHidden ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
             ${isEditing ? `<div class="space-y-2"><textarea id="editDraftBox" rows="3" maxlength="500" class="w-full rounded-xl surface-elevated p-3 text-sm text-main focus:outline-none focus:border-[var(--accent)]">${esc(editPostDraft)}</textarea><div class="flex justify-end gap-2"><button type="button" data-action="cancel-edit-post" class="px-3 py-1 rounded-lg text-xs text-dim hover:text-main cursor-pointer">Cancel</button><button type="button" data-action="save-edit-post" data-post-id="${esc(p.id)}" class="px-3 py-1 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-text)] flex items-center gap-1 cursor-pointer">${ic('check','w-3.5 h-3.5')}Save</button></div></div>` : (p.displayContent ? `<p class="text-[15.5px] leading-[1.65] text-main whitespace-pre-wrap break-words">${renderRichText(p.displayContent)}</p>` : '')}
 
             ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" data-action="open-lightbox" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[440px] object-cover cursor-zoom-in">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
 
-            ${videoSrc ? `<div class="video-feed-wrap">
+            ${videoSrc ? `<div data-video-slot="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap">
               <video id="${vidId}" data-feed-video="1" src="${esc(videoSrc)}" loop playsinline preload="metadata" ${videosMuted?'muted':''} controls ${!allowDl?'controlsList="nodownload" disablePictureInPicture oncontextmenu="return false"':''}></video>
               <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute videos':'Mute videos'}" class="video-ctrl-btn absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4')}
               </button>
+              ${!isMinds ? `<div class="absolute bottom-14 left-3 z-10 flex items-center gap-2 px-2 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15">
+                <button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="flex items-center gap-2 cursor-pointer">
+                  <span class="w-7 h-7 rounded-full overflow-hidden border border-[#FAD000] shrink-0">${roomAvatarImg(r,'w-full h-full object-cover')}</span>
+                  <span class="text-xs font-bold text-white max-w-[130px] truncate">${esc(r.name)}</span>
+                </button>
+                <button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="h-6 px-2.5 rounded-full text-[11px] font-bold transition cursor-pointer ${isFollowedRoom ? 'bg-white/20 text-white hover:bg-white/30' : 'bg-[#FAD000] text-[#090b0f] hover:brightness-110'}">${isFollowedRoom ? 'Following' : 'Follow'}</button>
+              </div>` : ''}
             </div>` : ''}
 
             ${audioSrc ? waveformHtml(audioSrc, p.id, allowDl) : ''}
@@ -1749,7 +2055,7 @@
           </div>
 
           <!-- Action Bar: GREAT (Bulb-with-S icon) | COMMENTS (Brain/Mind icon — collapsed until clicked) | Share | Hide/Report -->
-          <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
+          <div class="post-action-bar pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
               <button type="button" data-action="toggle-great" data-post-id="${esc(p.id)}" aria-label="Great" class="h-9 px-3 rounded-xl flex items-center gap-1.5 border text-xs font-bold transition cursor-pointer ${likedGreat ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}">
                 ${greatBulbSvg(likedGreat, 21)}
@@ -1770,8 +2076,8 @@
             </div>
           </div>
 
-          <!-- Comments Drawer (HIDDEN until Brain/Mind comment button is clicked) -->
-          <div data-replies-drawer="${esc(p.id)}" class="${isExp ? 'pt-3 space-y-2.5 border-t border-[var(--border-subtle)]' : 'hidden'}">${isExp ? renderRepliesDrawerInner(p) : ''}</div>
+          <!-- Inline PiP Comments Area (replaces video space; mini video plays top-right) -->
+          <div data-replies-drawer="${esc(p.id)}" class="${isExp ? '' : 'hidden'}">${isExp ? renderInlinePipComments(p, videoSrc) : ''}</div>
         </article>`;
     }
 
@@ -1779,6 +2085,20 @@
       const t = I18N[prefs.lang] || I18N.en;
       const banner = document.getElementById('contextBannerMount');
       const feed = document.getElementById('feedMount');
+
+      // Disable snap mode on non-feed views; enable on single-post feed views
+      const isSnapFeed = !((nav === 'rooms' && !activeRoomId && !searchQuery.trim()) || (nav === 'trending' && !activeRoomId));
+      document.documentElement.classList.toggle('snap-feed-active', isSnapFeed);
+      feed.classList.toggle('tiktok-feed-mode', isSnapFeed);
+      const mainContainer = feed.closest('main');
+      if (mainContainer) mainContainer.classList.toggle('pb-0', isSnapFeed);
+      const outerGrid = document.getElementById('appOuterGrid');
+      if (outerGrid) {
+        outerGrid.classList.toggle('pb-28', !isSnapFeed);
+        outerGrid.classList.toggle('lg:pb-10', !isSnapFeed);
+        outerGrid.classList.toggle('pb-16', isSnapFeed);
+        outerGrid.classList.toggle('lg:pb-0', isSnapFeed);
+      }
 
       // ROOMS DIRECTORY VIEW
       if (nav === 'rooms' && !activeRoomId && !searchQuery.trim()) {
@@ -1894,6 +2214,8 @@
             </div>
           </div>
         </div>`;
+      } else if (nav === 'home' && !searchQuery.trim() && !activeRoomId) {
+        banner.innerHTML = '';
       } else {
         const title = searchQuery.trim() ? `Results for "${searchQuery.trim()}"` : nav === 'trending' ? t.trending : 'Latest Across All Rooms & Minds';
         const countNow = getFilteredFeed().length;
@@ -1922,14 +2244,64 @@
         return;
       }
 
+      if (nav === 'trending' && !activeRoomId) {
+        const renderTrendingTile = (p) => {
+          const r = getRoom(p.roomId);
+          const isMinds = p.roomId === 'minds';
+          const fol = !isMinds && followedRoomIds.has(r.id);
+          const photoSrc = resolveMediaSrc(p.photoUrl, p.photoRef);
+          const videoSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
+          const likes = p.reactions?.great || 0;
+          const cleanTxt = (p.displayContent || '').replace(/\[e:[a-z]+\]/g, '').trim();
+          const mediaHtml = videoSrc
+            ? `<video src="${esc(videoSrc)}" muted playsinline preload="metadata" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>`
+            : photoSrc
+              ? `<img src="${esc(photoSrc)}" alt="Trending post" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />`
+              : `<div class="w-full h-full p-4 flex flex-col justify-between bg-gradient-to-br from-[#1b1f2a] via-[#11141b] to-[#090b0f]"><span class="text-[10px] font-extrabold uppercase tracking-wider text-accent-label">${esc(r.name)}</span><p class="text-[14px] font-semibold text-main line-clamp-5 leading-snug">${esc(cleanTxt || 'Voice / Poll highlight')}</p><span class="text-[11px] font-mono-code text-dim">${replyLabel(p.replies.length)}</span></div>`;
+          return `
+            <div class="surface-card rounded-2xl overflow-hidden flex flex-col group">
+              <button type="button" data-action="jump-post" data-post-id="${esc(p.id)}" class="relative aspect-[4/5] w-full bg-[#050608] overflow-hidden text-left cursor-pointer">
+                ${mediaHtml}
+                <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none"></div>
+                <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-xs font-bold text-white pointer-events-none">
+                  <span class="inline-flex items-center gap-1">${greatBulbSvg(likes > 0, 16)}<span class="font-mono-code">${likes}</span></span>
+                  <span class="font-mono-code text-[11px] text-zinc-200">${p.views || 0} views</span>
+                </div>
+              </button>
+              <div class="p-3 space-y-2">
+                ${cleanTxt && (photoSrc || videoSrc) ? `<p class="text-[13px] text-main line-clamp-2 leading-snug">${esc(cleanTxt)}</p>` : ''}
+                <div class="flex items-center justify-between gap-2">
+                  ${!isMinds
+                    ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="flex items-center gap-2 min-w-0 cursor-pointer">
+                         <span class="w-6 h-6 rounded-full overflow-hidden border border-[var(--accent)] shrink-0">${roomAvatarImg(r,'w-full h-full object-cover')}</span>
+                         <span class="text-xs font-semibold text-sub hover:text-accent-label truncate">${esc(r.name)}</span>
+                       </button>
+                       <button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="h-6 px-2.5 rounded-full text-[11px] font-bold shrink-0 border transition cursor-pointer ${fol ? 'border-[var(--border-hover)] surface-elevated text-sub' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)]'}">${fol ? 'Following' : 'Follow'}</button>`
+                    : `<button type="button" data-action="go-nav" data-nav="minds" class="flex items-center gap-2 min-w-0 cursor-pointer">${mindsAvatarHtml('sm')}<span class="text-xs font-semibold text-sub hover:text-accent-label truncate">Minds</span></button>`}
+                </div>
+              </div>
+            </div>`;
+        };
+        feed.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${vis.map(renderTrendingTile).join('')}</div>` + `
+          <div class="surface-card rounded-2xl p-6 text-center space-y-3">
+            <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
+            <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
+            <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
+            ${list.length > visibleLimit ? `<button type="button" data-action="load-more" class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] cursor-pointer">${esc(t.hold)} (${list.length - visibleLimit} more)</button>` : ''}
+          </div>`;
+        observeViews();
+        return;
+      }
+
       feed.innerHTML = vis.map(p => renderPostCard(p)).join('') + `
-        <div class="surface-card rounded-2xl p-6 text-center space-y-3">
+        <div class="snap-end-card surface-card rounded-2xl p-6 text-center space-y-3">
           <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
           <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
           <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
           ${list.length > visibleLimit ? `<button type="button" data-action="load-more" class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] cursor-pointer">${esc(t.hold)} (${list.length - visibleLimit} more)</button>` : ''}
         </div>`;
 
+      syncStickyHeight();
       observeViews();
       observeAutoplayVideos();
     }
@@ -1946,6 +2318,7 @@
             if (p) { p.views = (p.views || 0) + 1; if (String(id).startsWith('local-')) saveLocalPosts(); }
             if (sb && !String(id).startsWith('local-') && sbCaps.viewRpc !== false && !viewRpcInFlight) {
               viewRpcInFlight = true;
+              ignoreRealtimeUntil = Date.now() + 2500;
               Promise.resolve(sb.rpc('increment_post_view', { p_post_id: id }))
                 .then(res => { if (res?.error && isMissingEndpoint(res.error)) { sbCaps.viewRpc = false; saveSbCaps(); } })
                 .catch(() => { sbCaps.viewRpc = false; saveSbCaps(); })
@@ -2705,13 +3078,34 @@
         case 'lofi-toggle': lofi.toggle(); break;
         case 'lofi-toggle-studio': lofi.toggle(); openStudio(); break;
         case 'lofi-track': lofi.toggle(actEl.dataset.trackId); break;
-        case 'toggle-follow':
-          if (followedRoomIds.has(rid)) followedRoomIds.delete(rid); else followedRoomIds.add(rid);
-          saveJ(KEYS.followed, [...followedRoomIds]); renderAll(); break;
+        case 'toggle-follow': {
+          const nowFol = !followedRoomIds.has(rid);
+          if (nowFol) followedRoomIds.add(rid); else followedRoomIds.delete(rid);
+          saveJ(KEYS.followed, [...followedRoomIds]);
+          const safeRid = (window.CSS && CSS.escape) ? CSS.escape(rid) : String(rid).replace(/"/g, '\\"');
+          document.querySelectorAll(`[data-action="toggle-follow"][data-room-id="${safeRid}"]`).forEach(btn => {
+            const onOverlay = Boolean(btn.closest('.video-feed-wrap'));
+            if (onOverlay) {
+              btn.className = `h-6 px-2.5 rounded-full text-[11px] font-bold transition cursor-pointer ${nowFol ? 'bg-white/20 text-white hover:bg-white/30' : 'bg-[#FAD000] text-[#090b0f] hover:brightness-110'}`;
+              btn.textContent = nowFol ? 'Following' : 'Follow';
+            } else if (btn.classList.contains('rounded-full')) {
+              btn.className = `ml-1 h-6 px-2.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${nowFol ? 'border-[var(--border-hover)] surface-elevated text-sub hover:text-main' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)]'}`;
+              btn.textContent = nowFol ? 'Following' : 'Follow';
+            } else {
+              btn.className = `px-3 h-8 rounded-lg text-xs font-bold inline-flex items-center gap-1 border cursor-pointer ${nowFol ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] surface-elevated text-sub'}`;
+              btn.innerHTML = `${ic(nowFol ? 'check' : 'plus', 'w-3.5 h-3.5')}${nowFol ? 'Following' : 'Follow'}`;
+            }
+          });
+          renderSidebars();
+          toast(nowFol ? `Following ${getRoom(rid).name}` : `Unfollowed ${getRoom(rid).name}`);
+          break;
+        }
         case 'toggle-great': toggleGreat(pid); break;
+        case 'scroll-feed-prev': scrollFeedPost(-1); break;
+        case 'scroll-feed-next': scrollFeedPost(1); break;
         case 'toggle-replies':
           if (openReplies.has(pid)) openReplies.delete(pid); else openReplies.add(pid);
-          updatePostCommentsDom(pid, false);
+          updatePostCommentsDom(pid, openReplies.has(pid));
           break;
         case 'set-reply-target':
           replyToTarget[pid] = { id: actEl.dataset.replyId, snippet: actEl.dataset.snippet || 'comment' };
@@ -2896,6 +3290,19 @@
       }
     }, true);
 
+    document.addEventListener('play', (e) => {
+      if (e.target && e.target.tagName === 'VIDEO') {
+        const el = e.target;
+        const postEl = el.closest('article[data-post-id]');
+        if (postEl) {
+          const isOpen = openReplies.has(postEl.dataset.postId);
+          const isFeed = el.hasAttribute('data-feed-video');
+          if (isOpen && isFeed) { try { el.pause(); } catch {} return; }
+        }
+        pauseAllOtherVideos(el);
+      }
+    }, true);
+
     ['timeupdate', 'loadedmetadata', 'ended'].forEach(evt => {
       document.addEventListener(evt, (e) => {
         if (e.target.tagName === 'AUDIO' && e.target.dataset.wf) {
@@ -2909,6 +3316,7 @@
       document.getElementById('lightboxRoot').classList.add('hidden');
       if (!isModalOpen()) document.body.classList.remove('overflow-hidden');
     };
+    /* inline PiP comments need no backdrop listener */
     document.getElementById('modalRoot').onclick = (e) => { if (e.target.id === 'modalRoot') closeModal(); };
     document.getElementById('lightboxClose').onclick = closeLightbox;
     document.getElementById('lightboxRoot').onclick = (e) => { if (e.target.id === 'lightboxRoot') closeLightbox(); };
@@ -2926,6 +3334,12 @@
     // Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (openReplies.size > 0) {
+          const lastPid = [...openReplies].pop();
+          openReplies.delete(lastPid);
+          updatePostCommentsDom(lastPid, false);
+          return;
+        }
         const lb = document.getElementById('lightboxRoot');
         if (lb && !lb.classList.contains('hidden')) { closeLightbox(); return; }
         const md = document.getElementById('modalRoot');
@@ -2975,8 +3389,10 @@
     };
     if (sb) {
       sb.channel('minds-live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, scheduleFetch)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'replies' }, scheduleFetch)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, scheduleFetch)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'posts' }, scheduleFetch)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'replies' }, scheduleFetch)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'replies' }, scheduleFetch)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages' }, (payload) => {
           const m = payload?.new;
           if (!m || privateChats.some(x => x.id === m.id)) return;
@@ -2989,6 +3405,12 @@
         })
         .subscribe();
     }
+
+    // Keep --sticky-h and active video synced on scroll, resize & load
+    window.addEventListener('scroll', () => { scheduleSyncActiveVideo(110); }, { passive: true });
+    window.addEventListener('scrollend', () => { syncActiveFeedVideo(); }, { passive: true });
+    window.addEventListener('resize', () => { syncStickyHeight(); scheduleSyncActiveVideo(120); });
+    window.addEventListener('load', () => { syncStickyHeight(); scheduleSyncActiveVideo(150); });
 
     // Boot
     renderAll();
