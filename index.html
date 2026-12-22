@@ -1312,7 +1312,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         isRoom: false,
         post: {
           id: raw.id,
-          roomId: raw.room_id || rm.val || 'minds',
+          roomId: ((raw.room_id && raw.room_id !== 'minds') ? raw.room_id : null) || rm.val || 'minds',
           displayContent: c.trim(),
           isMine: myPostIds.has(raw.id),
           photoUrl, videoUrl, audioUrl,
@@ -2313,12 +2313,11 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   ${!isMinds
-                    ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[15px] font-bold text-main hover:text-accent-label cursor-pointer">${p.postedAsOwner ? esc(r.name) : 'Minds'}</button>`
+                    ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[15px] font-bold text-main hover:text-accent-label cursor-pointer">${esc(r.name)}</button>`
                     : `<span class="text-[15px] font-bold text-main">Minds</span>`}
                   ${(p.pinned || pinnedPostIds.has(p.id)) && activeRoomId ? `<span class="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold inline-flex items-center gap-1">${ic('pin','w-2.5 h-2.5')}Pinned</span>` : ''}
                   ${p.postedAsOwner && !isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-extrabold">Owner</span>' : ''}
-                  ${p.isMine && !(p.postedAsOwner && !isMinds) ? '<span class="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold">You</span>' : ''}
-                  ${!activeRoomId && nav !== 'minds' && !isMinds ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[13px] text-dim hover:text-accent-label cursor-pointer">in ${esc(r.name)}</button>` : ''}
+                  ${p.isMine && isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold">You</span>' : ''}
                   ${!isMinds && !activeRoomId ? `<button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="ml-1 h-6 px-2.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${isFollowedRoom ? 'border-[var(--border-hover)] surface-elevated text-sub hover:text-main' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)]'}">${isFollowedRoom ? 'Following' : 'Follow'}</button>` : ''}
                 </div>
                 <div class="text-xs text-dim font-mono-code flex items-center gap-2">
