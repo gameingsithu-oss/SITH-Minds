@@ -467,7 +467,7 @@
             <input id="searchInput" type="search" aria-label="Search" placeholder="Search..." class="w-full h-11 rounded-2xl surface-card pl-10 pr-9 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
             <button id="clearSearchBtn" type="button" aria-label="Clear search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-dim hover:text-main cursor-pointer">✕</button>
           </div>
-          <div id="langSwitcher" class="hidden sm:flex items-center surface-card rounded-2xl p-1 gap-0.5 shrink-0"></div>
+          <div id="langSwitcher" class="hidden"></div>
         </div>
         <div id="categoryBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
       </div>
@@ -670,8 +670,6 @@
     // Paste your Cloud Name & Unsigned Upload Preset below:
     const CLOUDINARY_CLOUD_NAME = 'etfwkvox';
     const CLOUDINARY_UPLOAD_PRESET = 'sith_minds';
-    // Optional Cloudflare R2 Worker URL (only if you use R2 instead)
-    const R2_UPLOAD_URL = '';
     // Optional PC F: Drive fallback URL (via pc_media_server.js + Cloudflare Tunnel, 50 GB limit)
     const PC_BACKUP_UPLOAD_URL = '';
 
@@ -842,7 +840,7 @@
         mindsPh: "What's on your mind?",
         roomPh: 'Write a post...',
         postBtn: 'Post',
-        replyPh: 'Add a comment...',
+        replyPh: 'Add a comment, photo or meme...',
         replyBtn: 'Send',
         caughtUp: "You're caught up",
         caughtSub: 'No more posts right now.',
@@ -918,6 +916,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     let myVotes = loadJ(KEYS.votes, {});
     let myReacts = loadJ(KEYS.reacts, {});
     let myGreatReplyIds = loadJ(KEYS.greatReplyIds, {});
+    let myLikedReplies = new Set(loadJ('sith_minds_liked_replies_v1', []));
     let viewedIds = new Set(loadJ(KEYS.viewed, []));
     let unlockedRoomIds = new Set(loadJ(KEYS.unlocked, []));
     let followedRoomIds = new Set(loadJ(KEYS.followed, []));
@@ -1466,27 +1465,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
       }
 
-      // 1) Try Cloudflare R2 Worker (if configured)
-      if (R2_UPLOAD_URL) {
-        try {
-          const endpoint = R2_UPLOAD_URL.replace(/\/+$/, '') + '/' + file;
-          const headers = { 'Content-Type': mime };
-          if (sb && currentUser) {
-            try {
-              const { data } = await sb.auth.getSession();
-              if (data?.session?.access_token) headers['Authorization'] = 'Bearer ' + data.session.access_token;
-            } catch {}
-          }
-          const res = await fetch(endpoint, { method: 'PUT', headers, body: blob });
-          if (res.ok) {
-            const json = await res.json().catch(() => ({}));
-            if (json && json.url) return json.url;
-          }
-        } catch (err) {
-          console.warn('R2 upload failed, falling back to Supabase:', err);
-        }
-      }
-
       // 2) Fallback to Supabase Storage (if Cloudinary & R2 fail or are unset)
       if (sb) {
         const candidates = sbCaps.storageBucket
@@ -1933,7 +1911,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <button type="button" data-action="toggle-theme" aria-label="Toggle theme" class="h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic(isLight?'moon':'sun','w-[18px] h-[18px]')}</button>
           </div>
           <button type="button" data-action="open-studio" class="w-full h-[38px] px-3 rounded-xl nav-btn text-[13.5px] font-semibold flex items-center gap-2.5 cursor-pointer">${ic('sliders','w-4 h-4')}<span>Settings</span></button>
-          <button type="button" data-action="open-recover-room" class="w-full h-9 px-3 rounded-xl text-[13px] font-medium flex items-center gap-2.5 text-dim hover:text-accent-label hover-surface cursor-pointer">${ic('key','w-4 h-4')}<span>Unlock My Room</span></button>
           ${currentUser
             ? `<button type="button" data-action="open-account" class="w-full p-2 rounded-xl surface-elevated hover:border-[var(--border-hover)] flex items-center gap-2.5 text-left cursor-pointer transition">
                  <span class="w-8 h-8 rounded-full overflow-hidden border border-[var(--accent)] shrink-0 bg-[var(--accent-soft)] flex items-center justify-center">${getUserAvatar() ? `<img src="${esc(getUserAvatar())}" alt="" class="w-full h-full object-cover">` : `<span class="text-xs font-bold text-accent-label">${esc(getUserDisplayName().charAt(0).toUpperCase())}</span>`}</span>
@@ -2035,6 +2012,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           ${compState.pollMode !== 'none' ? `<div class="surface-elevated rounded-xl p-3 space-y-2"><div class="flex justify-between text-xs font-bold text-accent-label"><span class="flex items-center gap-1.5">${ic(compState.pollMode==='duel'?'swords':'barChart','w-3.5 h-3.5')}${compState.pollMode==='duel'?'This or That Duel':'Anonymous Poll'}</span><button type="button" data-action="comp-clear-poll" class="text-dim cursor-pointer">${ic('x','w-3.5 h-3.5')}</button></div>${compState.pollOpts.map((o,i)=>`<input type="text" maxlength="60" value="${esc(o)}" data-poll-idx="${i}" placeholder="${compState.pollMode==='duel'?(i===0?'Option A (Left)':'Option B (Right)'):'Choice '+(i+1)}" class="w-full rounded-lg surface-card px-3 py-1.5 text-xs text-main focus:outline-none">`).join('')}${compState.pollMode==='poll'&&compState.pollOpts.length<4?`<button type="button" data-action="comp-add-poll-opt" class="text-[11px] font-semibold text-accent-label hover:underline cursor-pointer">+ Add option</button>`:''}</div>` : ''}
 
           ${compState.showMoreOpts ? `<div class="flex items-center gap-1.5 flex-wrap pt-1">
+            <button type="button" data-action="start-mic" class="h-9 px-3 rounded-xl surface-elevated hover:text-rose-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('mic','w-4 h-4')}<span>Voice</span></button>
             <button type="button" data-action="comp-mode-poll" class="h-9 px-3 rounded-xl surface-elevated hover:text-accent-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('barChart','w-4 h-4')}<span>Poll</span></button>
             <button type="button" data-action="comp-mode-duel" class="h-9 px-3 rounded-xl surface-elevated hover:text-orange-400 flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('swords','w-4 h-4')}<span>This or That</span></button>
             <button type="button" data-action="comp-toggle-24h" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.is24h?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-sub'}">24h Only</button>
@@ -2045,7 +2023,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <div class="flex items-center gap-1.5 flex-wrap">
               <button type="button" data-action="comp-pick-img" class="h-10 px-3 rounded-xl surface-elevated hover:text-emerald-label flex items-center gap-1.5 text-xs font-bold text-sub cursor-pointer">${ic('image','w-4 h-4')}<span class="hidden sm:inline">Photo</span></button>
               <button type="button" data-action="comp-pick-vid" class="h-10 px-3 rounded-xl surface-elevated hover:text-sky-400 flex items-center gap-1.5 text-xs font-bold text-sub cursor-pointer">${ic('film','w-4 h-4')}<span class="hidden sm:inline">Video</span></button>
-              <button type="button" data-action="start-mic" class="h-10 px-3 rounded-xl surface-elevated hover:text-rose-label flex items-center gap-1.5 text-xs font-bold text-sub cursor-pointer">${ic('mic','w-4 h-4')}<span class="hidden sm:inline">Voice</span></button>
               <button type="button" data-action="toggle-emoji-pop" aria-label="Emoji" class="h-10 px-2.5 rounded-xl border border-[var(--border-subtle)] hover-surface flex items-center cursor-pointer">${flatEmojiSvg('happy', 19)}</button>
               <button type="button" data-action="comp-toggle-more" class="h-10 px-2.5 rounded-xl border text-xs font-bold cursor-pointer ${compState.showMoreOpts?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-dim hover:text-main'}">${compState.showMoreOpts?'Less':'+ More'}</button>
               <div id="compEmojiPop" data-stop-prop="1" class="hidden absolute left-0 bottom-12 z-40 w-[300px] max-w-[calc(100vw-3rem)] rounded-2xl surface-card p-3 shadow-2xl space-y-2">
@@ -2225,6 +2202,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                   <span class="text-dim font-mono-code">${timeAgo(rp.created_at)}</span>
                 </div>
                 <div class="flex items-center gap-2">
+                  <button type="button" data-action="toggle-reply-great" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" title="Great comment" aria-label="Great comment" class="inline-flex items-center gap-0.5 text-[11px] font-bold cursor-pointer ${myLikedReplies.has(rp.id) ? 'text-accent-label' : 'text-dim hover:text-main'}">${greatBulbSvg(myLikedReplies.has(rp.id), 14)}</button>
                   ${!isCurfew() ? `<button type="button" data-action="set-reply-target" data-post-id="${esc(post.id)}" data-reply-id="${esc(depth >= 3 ? (parentId || rp.id) : rp.id)}" data-snippet="${esc((rp.content||'').slice(0,40))}" class="text-[11px] font-semibold text-accent-label hover:underline flex items-center gap-1 cursor-pointer">${ic('reply','w-3 h-3')}Reply</button>` : ''}
                   ${!myReplyIds.has(rp.id) ? `<button type="button" data-action="report-reply" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" title="Report comment" aria-label="Report comment" class="text-dim hover:text-rose-label cursor-pointer">${ic('flag','w-3.5 h-3.5')}</button>` : ''}
                   ${myReplyIds.has(rp.id) ? `<button type="button" data-action="delete-reply" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" aria-label="Delete reply" class="text-dim hover:text-rose-label cursor-pointer">${ic('trash','w-3.5 h-3.5')}</button>` : ''}
@@ -2594,6 +2572,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           <div class="relative z-10 flex items-center justify-between gap-2 flex-wrap">
             <button type="button" data-action="go-nav" data-nav="rooms" class="h-8 px-3 rounded-xl bg-black/60 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">${ic('arrowLeft','w-3.5 h-3.5')}Rooms</button>
             <div class="flex gap-1.5 flex-wrap">
+              <button type="button" data-action="share-room" data-room-id="${esc(r.id)}" title="Share room link" class="h-8 px-2.5 rounded-xl bg-black/65 hover:bg-black/80 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">${ic('share','w-3.5 h-3.5 text-[#FAD000]')}<span class="hidden sm:inline">Share</span></button>
               ${isOwner
                 ? `<button type="button" data-action="open-pm" data-room-id="${esc(r.id)}" class="h-8 px-3 rounded-xl bg-black/65 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">${ic('msgLock','w-3.5 h-3.5 text-[#FAD000]')}Inbox</button>${editBtn}<button type="button" data-action="lock-room" data-room-id="${esc(r.id)}" class="h-8 px-2.5 rounded-xl bg-black/65 text-xs text-zinc-200 flex items-center gap-1 cursor-pointer">${ic('lock','w-3.5 h-3.5')}Lock</button>`
                 : `${editBtn}<button type="button" data-action="open-pm" data-room-id="${esc(r.id)}" class="h-8 px-3 rounded-xl bg-[#FAD000] text-[#090b0f] text-xs font-bold flex items-center gap-1.5 cursor-pointer">${ic('msgLock','w-3.5 h-3.5')}Message Owner</button>`}
@@ -3422,7 +3401,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const threadTabs = (isOwner && tIds.length > 1)
         ? `<div class="flex flex-wrap gap-1.5">${tIds.map((tid, idx) => `<button type="button" data-action="select-pm-thread" data-room-id="${esc(rid)}" data-thread-id="${esc(tid)}" class="h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer ${tid===activeTid?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated border-[var(--border-subtle)] text-sub'}">Thread ${idx+1}</button>`).join('')}</div>`
         : '';
-      showModal(isOwner ? `${r.name} — Owner Inbox` : `Message ${r.name}`, sb && sbCaps.pmTable !== false ? 'Synced live with Supabase across devices.' : 'Saved locally (run supabase_setup.sql to sync across devices).', `
+      showModal(isOwner ? `${r.name} — Owner Inbox` : `Message ${r.name}`, 'Private messages with the room owner.', `
         ${threadTabs}
         <div class="space-y-2 max-h-60 overflow-y-auto custom-scroll">${msgs.length ? msgs.map(m=>`<div class="surface-elevated rounded-xl p-2.5 text-xs"><strong class="text-accent-label">${m.senderRole==='owner'?esc(r.name)+' (Owner)':'Minds'}:</strong> ${esc(m.text)}</div>`).join('') : '<p class="text-xs text-dim py-6 text-center">No messages yet.</p>'}</div>
         ${activeTid && (!isBlocked || isOwner) ? `<form id="pmForm" class="flex gap-2"><input id="pmTxt" required maxlength="500" placeholder="Write private message..." class="flex-1 h-9 rounded-xl surface-elevated px-3 text-xs text-main"><button type="submit" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold cursor-pointer">Send</button></form>` : ''}`, isOwner);
@@ -3469,7 +3448,48 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             ${ic(videosMuted?'volX':'volOn','w-4 h-4')}<span>${videosMuted?'Muted by default':'Sound ON'}</span>
           </button>
         </div>
+        <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+          <button type="button" data-action="open-reports-viewer" class="w-full h-10 rounded-xl surface-elevated hover:border-[var(--accent)] text-xs font-bold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer">${ic('flag','w-4 h-4 text-rose-label')}<span>View Reports</span></button>
+        </div>
         ${deferredInstallPrompt ? `<div class="space-y-2"><button type="button" data-action="install-pwa" class="w-full h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer">${ic('dl','w-4 h-4')}<span>Install Minds App</span></button></div>` : ''}`);
+    }
+
+    async function openReportsViewer() {
+      if (!requireAuth('view reports')) return;
+      showModal('Reports', 'Recent reported posts & comments.', '<p class="text-xs text-dim py-6 text-center">Loading reports...</p>', true);
+      if (!sb) {
+        document.getElementById('modalBody').innerHTML = '<p class="text-xs text-dim py-6 text-center">No connection to Supabase.</p>';
+        return;
+      }
+      try {
+        const { data: rRows, error } = await sb.from('replies')
+          .select('id,post_id,content,created_at')
+          .ilike('content', '%RPT:%')
+          .order('created_at', { ascending: false })
+          .limit(40);
+        if (error || !Array.isArray(rRows) || !rRows.length) {
+          document.getElementById('modalBody').innerHTML = '<p class="text-sm text-dim py-8 text-center">No reports right now.</p>';
+          return;
+        }
+        document.getElementById('modalBody').innerHTML = rRows.map(r => {
+          const parsed = extractTag(r.content || '', TAGS.RPT_S, TAGS.RPT_E);
+          let meta = { reason: 'Reported', note: '', type: 'post' };
+          try { if (parsed.val) meta = { ...meta, ...JSON.parse(parsed.val) }; } catch {}
+          return `<div class="surface-elevated rounded-xl p-3 flex items-start justify-between gap-3 text-xs">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-label font-bold text-[10px] uppercase">${meta.type === 'reply' ? 'Comment' : 'Post'}</span>
+                <strong class="text-main">${esc(meta.reason)}</strong>
+                <span class="text-dim font-mono-code">${timeAgo(r.created_at)}</span>
+              </div>
+              ${meta.note ? `<p class="text-sub break-words">${esc(meta.note)}</p>` : ''}
+            </div>
+            <button type="button" data-action="jump-report-post" data-post-id="${esc(r.post_id)}" class="h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold shrink-0 cursor-pointer">Open</button>
+          </div>`;
+        }).join('');
+      } catch {
+        document.getElementById('modalBody').innerHTML = '<p class="text-xs text-rose-label py-6 text-center">Could not load reports.</p>';
+      }
     }
 
     function openNotifs() {
@@ -3631,6 +3651,31 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           break;
         case 'delete-reply': deleteReply(pid, actEl.dataset.replyId); break;
         case 'report-reply': openReportReplyModal(pid, actEl.dataset.replyId); break;
+        case 'open-reports-viewer': openReportsViewer(); break;
+        case 'jump-report-post': closeModal(); jumpPost(pid); break;
+        case 'toggle-reply-great': {
+          if (!requireAuth('react to comments')) break;
+          const rId = actEl.dataset.replyId;
+          if (!rId) break;
+          const liked = !myLikedReplies.has(rId);
+          if (liked) myLikedReplies.add(rId); else myLikedReplies.delete(rId);
+          saveJ('sith_minds_liked_replies_v1', [...myLikedReplies]);
+          actEl.className = `inline-flex items-center gap-0.5 text-[11px] font-bold cursor-pointer ${liked ? 'text-accent-label' : 'text-dim hover:text-main'}`;
+          actEl.innerHTML = greatBulbSvg(liked, 14);
+          break;
+        }
+        case 'share-room': {
+          const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(rid)}`;
+          const rName = getRoom(rid).name;
+          if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+            navigator.share({ title: `${rName} — Minds by SITH`, url }).catch(() => {
+              if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Room link copied!')).catch(() => {});
+            });
+          } else if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(url).then(() => toast(`Copied link for ${rName}!`)).catch(() => toast('Copy unavailable', 'warn'));
+          } else toast('Copy unavailable', 'warn');
+          break;
+        }
         case 'pick-reply-media': {
           if (!requireAuth('attach media to comments')) break;
           const safePid = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\"');
@@ -4281,8 +4326,11 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     renderAll();
     MediaStore.hydratePosts(posts).then((changed) => { if (changed) renderMain(); });
     fetchAll().then(() => {
-      const pid = new URLSearchParams(location.search).get('post');
+      const params = new URLSearchParams(location.search);
+      const pid = params.get('post');
+      const qRoom = params.get('room');
       if (pid && posts.some(x => x.id === pid)) jumpPost(pid);
+      else if (qRoom && getAllRooms().some(r => r.id === qRoom)) enterRoom(qRoom);
     });
   </script>
 </body>
