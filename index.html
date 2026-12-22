@@ -666,6 +666,13 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_CxAVQT7Pbk0sXOuzRaJE1A_N-o_ESWm';
     const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
+    // Cloudinary (FREE, NO CREDIT CARD — easiest way to stop Supabase egress!)
+    // Paste your Cloud Name & Unsigned Upload Preset below:
+    const CLOUDINARY_CLOUD_NAME = 'etfwkvox';
+    const CLOUDINARY_UPLOAD_PRESET = 'sith_minds';
+    // Optional Cloudflare R2 Worker URL (only if you use R2 instead)
+    const R2_UPLOAD_URL = '';
+
     /* NOTE: For true production security, enforce room ownership & admin checks
        via Supabase Auth + Row Level Security (RLS) on the server side. */
     const ADMIN_PASS_SALT = '';
@@ -1427,9 +1434,55 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     }
 
     async function uploadMedia(blob, folder, ext) {
-      if (!sb || !blob) return null;
+      if (!blob) return null;
       const file = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const mime = blob.type || guessMime(ext);
+
+      // 0) Try Cloudinary first (FREE forever, NO card, no Worker needed!)
+      if (CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET) {
+        try {
+          const isVideo = folder === 'videos' || folder === 'audio' || mime.startsWith('video/') || mime.startsWith('audio/');
+          const resourceType = isVideo ? 'video' : 'image';
+          const fd = new FormData();
+          fd.append('file', blob, `upload.${ext}`);
+          fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+          fd.append('folder', `minds-by-sith/${folder}`);
+          const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CLOUD_NAME)}/${resourceType}/upload`, {
+            method: 'POST',
+            body: fd,
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            if (json && json.secure_url) return json.secure_url;
+          }
+        } catch (err) {
+          console.warn('Cloudinary upload failed, trying fallback:', err);
+        }
+      }
+
+      // 1) Try Cloudflare R2 Worker (if configured)
+      if (R2_UPLOAD_URL) {
+        try {
+          const endpoint = R2_UPLOAD_URL.replace(/\/+$/, '') + '/' + file;
+          const headers = { 'Content-Type': mime };
+          if (sb && currentUser) {
+            try {
+              const { data } = await sb.auth.getSession();
+              if (data?.session?.access_token) headers['Authorization'] = 'Bearer ' + data.session.access_token;
+            } catch {}
+          }
+          const res = await fetch(endpoint, { method: 'PUT', headers, body: blob });
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            if (json && json.url) return json.url;
+          }
+        } catch (err) {
+          console.warn('R2 upload failed, falling back to Supabase:', err);
+        }
+      }
+
+      // 2) Fallback to Supabase Storage (if R2_UPLOAD_URL is not set or fails)
+      if (!sb) return null;
       const candidates = sbCaps.storageBucket
         ? [sbCaps.storageBucket, ...['post-images', 'posts', 'post-media'].filter(b => b !== sbCaps.storageBucket)]
         : ['post-images', 'posts', 'post-media'];
