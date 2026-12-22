@@ -1349,7 +1349,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
       try {
         // Fetch room definitions separately so they aren't lost past 120 posts
-        const { data: rdRows } = await sb.from('posts').select('id,content,created_at').ilike('content', `%${TAGS.RD_S}%`).order('created_at', { ascending: true });
+        const { data: rdRows } = await sb.from('posts').select('id,content,created_at').ilike('content', '%ROOMDEF:%').order('created_at', { ascending: true });
         if (Array.isArray(rdRows) && rdRows.length) {
           const rMap = new Map();
           customRooms.forEach(cr => rMap.set(cr.id, { ...cr }));
@@ -1866,7 +1866,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     function renderSidebars() {
       const t = I18N[prefs.lang] || I18N.en;
       const allRooms = getAllRooms();
-      const sidebarRooms = allRooms.filter(r => r.id === 'music' || unlockedRoomIds.has(r.id) || followedRoomIds.has(r.id));
+      const sidebarRooms = allRooms;
       const unread = notifications.filter(n => !n.read).length;
       const myRoom = getPrimaryUnlockedRoom();
 
@@ -2543,22 +2543,62 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       } else if (nav === 'home' && !searchQuery.trim() && !activeRoomId) {
         banner.innerHTML = '';
       } else {
-        const title = searchQuery.trim() ? `Results for "${searchQuery.trim()}"` : nav === 'trending' ? t.trending : 'Latest Across All Rooms & Minds';
+        const sq = searchQuery.trim().toLowerCase();
+        const matchingRooms = sq ? getAllRooms().filter(r =>
+          (r.name || '').toLowerCase().includes(sq) ||
+          (r.desc || '').toLowerCase().includes(sq) ||
+          (r.moodLabel || '').toLowerCase().includes(sq)
+        ) : [];
+        const title = sq ? `Results for "${searchQuery.trim()}"` : nav === 'trending' ? t.trending : 'Latest Across All Rooms & Minds';
         const countNow = getFilteredFeed().length;
-        banner.innerHTML = `<div class="flex items-center justify-between gap-3 pt-1">
-          <h1 class="text-lg sm:text-xl font-extrabold text-main">${esc(title)}</h1>
-          <span class="font-mono-code text-xs text-dim">${countNow} posts</span>
+        const roomsResultHtml = matchingRooms.length ? `
+          <div class="space-y-2.5 pt-1">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-accent-label flex items-center gap-1.5">${ic('grid','w-3.5 h-3.5')}Matching Rooms (${matchingRooms.length})</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${matchingRooms.map(r => {
+                const isGen = r.id === 'music', fol = isGen || followedRoomIds.has(r.id);
+                return `<div class="surface-card rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group">
+                    <span class="w-12 h-12 rounded-xl overflow-hidden border-2 border-[var(--accent)] bg-black shrink-0">${roomAvatarImg(r,'w-full h-full object-cover')}</span>
+                    <span class="min-w-0">
+                      <span class="block text-sm font-extrabold text-main group-hover:text-accent-label truncate">${esc(r.name)}</span>
+                      <span class="block text-[11px] text-dim truncate">${esc(r.desc || r.moodLabel || 'Community room')}</span>
+                    </span>
+                  </button>
+                  <button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="h-8 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold shrink-0 cursor-pointer">Open</button>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>` : '';
+        banner.innerHTML = `<div class="space-y-3">
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <h1 class="text-lg sm:text-xl font-extrabold text-main">${esc(title)}</h1>
+            <span class="font-mono-code text-xs text-dim">${matchingRooms.length ? `${matchingRooms.length} rooms · ` : ''}${countNow} posts</span>
+          </div>
+          ${roomsResultHtml}
         </div>`;
       }
 
       renderInlineComposer();
 
       const list = getFilteredFeed(), vis = list.slice(0, visibleLimit);
+      const hasMatchedRooms = Boolean(searchQuery.trim() && getAllRooms().some(r =>
+        (r.name || '').toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+        (r.desc || '').toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+        (r.moodLabel || '').toLowerCase().includes(searchQuery.trim().toLowerCase())
+      ));
       if (isFeedLoading && !vis.length) {
         feed.innerHTML = renderSkeletonCards(3);
         return;
       }
       if (!vis.length) {
+        if (hasMatchedRooms) {
+          feed.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center space-y-2">
+            <p class="text-sm font-bold text-main">No posts match "${esc(searchQuery.trim())}" yet</p>
+            <p class="text-xs text-dim">Tap a room above to open it.</p>
+          </div>`;
+          return;
+        }
         const emptyTitle = nav === 'profile'
           ? (profileTab === 'posts' ? 'No posts yet' : profileTab === 'great' ? 'No Great posts yet' : 'No saved posts yet')
           : 'Quiet in here right now';
@@ -3180,11 +3220,21 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         let synced = false;
         try {
           if (sbCaps.roomsTable !== false) {
-            const { error } = await sb.from('rooms').insert([{ id: room.id, name: room.name, icon: room.profileImage, cover_image: room.coverImage, description: room.desc, mood_label: room.moodLabel, owner_pass_salt: salt, owner_pass_hash: hash, is_custom: true }]);
-            if (!error) synced = true;
-            else if (isMissingEndpoint(error)) { sbCaps.roomsTable = false; saveSbCaps(); }
+            const fullPayload = { id: room.id, name: room.name, icon: room.profileImage, cover_image: room.coverImage, description: room.desc, mood_label: room.moodLabel, owner_pass_salt: salt, owner_pass_hash: hash, is_custom: true };
+            const { error } = await sb.from('rooms').insert([fullPayload]);
+            if (!error) {
+              synced = true;
+            } else if (isMissingEndpoint(error)) {
+              sbCaps.roomsTable = false; saveSbCaps();
+            } else if (String(error.code || '') === '42703' || String(error.message || '').includes('owner_pass')) {
+              const basicPayload = { id: room.id, name: room.name, icon: room.profileImage, cover_image: room.coverImage, description: room.desc, mood_label: room.moodLabel, is_custom: true };
+              const { error: err2 } = await sb.from('rooms').insert([basicPayload]);
+              if (!err2) synced = true;
+            }
           }
-          if (!synced) await sb.from('posts').insert([{ content: `${TAGS.RD_S}${JSON.stringify(room)}${TAGS.RD_E}` }]);
+          if (!synced) {
+            await sb.from('posts').insert([{ content: `${TAGS.RD_S}${JSON.stringify(room)}${TAGS.RD_E}` }]);
+          }
         } catch {}
       }
       closeModal(); enterRoom(room.id);
@@ -3881,9 +3931,13 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const res = parseRaw(row, []);
           if (res.isRoom) {
             if (res.room.deleted) customRooms = customRooms.filter(r => r.id !== res.room.id);
-            else if (!customRooms.some(r => r.id === res.room.id)) customRooms.push(res.room);
+            else {
+              const idx = customRooms.findIndex(r => r.id === res.room.id);
+              if (idx >= 0) customRooms[idx] = { ...customRooms[idx], ...res.room };
+              else customRooms.push(res.room);
+            }
             saveJ(KEYS.rooms, customRooms);
-            renderSidebars();
+            renderAll();
             return;
           }
           posts.unshift(res.post);
@@ -3940,6 +3994,22 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             pushNotif(`New private message in ${getRoom(m.room_id).name}`);
             applyEnvironment(); renderSidebars();
           }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, (payload) => {
+          const r = payload?.new;
+          if (payload.eventType === 'DELETE' && payload?.old?.id) {
+            customRooms = customRooms.filter(x => x.id !== payload.old.id);
+            saveJ(KEYS.rooms, customRooms);
+            renderAll();
+            return;
+          }
+          if (!r || !r.id || !r.name) return;
+          const mapped = { id: r.id, name: r.name, coverImage: r.cover_image, profileImage: (r.icon && r.icon.length > 4) ? r.icon : null, desc: r.description, moodLabel: r.mood_label, ownerPassSalt: r.owner_pass_salt, ownerPassHash: r.owner_pass_hash, isCustom: true };
+          const idx = customRooms.findIndex(x => x.id === r.id);
+          if (idx >= 0) customRooms[idx] = { ...customRooms[idx], ...mapped };
+          else customRooms.push(mapped);
+          saveJ(KEYS.rooms, customRooms);
+          renderAll();
         })
         .subscribe();
     }
