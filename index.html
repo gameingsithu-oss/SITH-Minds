@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Minds by SITH" />
   <title>Minds by SITH</title>
-  <meta name="description" content="Minds by SITH — Calm community rooms & open anonymous Minds." />
+  <meta name="description" content="Minds by SITH — Rooms and anonymous posts." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -75,7 +75,11 @@
       --bulb-outline: #1f2937;
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    button, a, [role="button"] { touch-action: manipulation; }
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
     body {
       font-family: "Plus Jakarta Sans", "Noto Sans Sinhala", -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 15px;
@@ -173,18 +177,57 @@
       color: #fff;
     }
     .video-ctrl-btn:hover { background: rgba(9, 11, 15, 0.9); }
-
-    /* Mobile Bottom Nav Safe Area */
-    .mobile-nav-safe {
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-      height: calc(64px + env(safe-area-inset-bottom, 0px));
+    .video-feed-wrap video {
+      touch-action: pan-y;
     }
+    /* Minimal shimmer skeleton loader */
+    @keyframes skelShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skel {
+      background: linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-hover) 50%, var(--bg-elevated) 75%);
+      background-size: 200% 100%;
+      animation: skelShimmer 1.35s ease-in-out infinite;
+      border-radius: 0.65rem;
+    }
+
+    /* Mobile Bottom Nav & Safe Area */
+    :root { --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
+    .mobile-nav-safe {
+      padding-bottom: var(--safe-b);
+      height: calc(64px + var(--safe-b));
+    }
+    .mobile-music-bar-pos {
+      bottom: calc(74px + var(--safe-b));
+    }
+    .mobile-toast-pos {
+      bottom: calc(82px + var(--safe-b));
+    }
+    @media (min-width: 1024px) {
+      .mobile-toast-pos { bottom: 1.5rem; }
+    }
+    /* Prevent iOS Safari auto-zoom on inputs < 16px */
+    @media (max-width: 767px) {
+      input[type="text"], input[type="search"], input[type="password"], textarea, select {
+        font-size: 16px !important;
+      }
+    }
+    /* Ensure mobile header stays clean on narrow 320px-360px phones */
+    @media (max-width: 359px) {
+      #mobileBrandBtn .brand-sith-tag { display: none; }
+    }
+    /* Touch-friendly sliders */
+    .me-slider { touch-action: pan-x; }
     .fab-center {
       box-shadow: 0 6px 20px rgba(250, 208, 0, 0.32);
     }
 
     /* TikTok-style One-Post-Per-Screen Snap Feed (zero peek) */
-    :root { --sticky-h: 112px; }
+    :root { --sticky-h: 168px; }
+    @media (min-width: 1024px) {
+      :root { --sticky-h: 112px; }
+    }
     html.snap-feed-active {
       scroll-snap-type: y mandatory;
       scroll-padding-top: var(--sticky-h);
@@ -232,10 +275,13 @@
     .tiktok-feed-mode > article[data-post-id] > .post-body-slot {
       flex: 1 1 0%;
       min-height: 0;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      padding-right: 2px;
     }
     .tiktok-feed-mode > article[data-post-id] > .post-body-slot > p {
       flex-shrink: 0;
@@ -259,6 +305,11 @@
     }
     .tiktok-feed-mode > article[data-post-id] > .post-action-bar {
       flex-shrink: 0;
+      position: relative;
+      z-index: 2;
+      background-color: var(--bg-app);
+      padding-top: 8px;
+      padding-bottom: 4px;
     }
     .tiktok-feed-mode > article[data-post-id] > .post-header-row {
       flex-shrink: 0;
@@ -271,10 +322,18 @@
     }
     @media (max-width: 1023px) {
       .tiktok-feed-mode > article[data-post-id] {
-        height: calc(100dvh - var(--sticky-h) - 64px);
-        max-height: calc(100dvh - var(--sticky-h) - 64px);
-        padding: 8px 0 10px 0 !important;
+        height: calc(100dvh - var(--sticky-h) - 68px - var(--safe-b));
+        max-height: calc(100dvh - var(--sticky-h) - 68px - var(--safe-b));
+        padding: 6px 0 8px 0 !important;
       }
+      #feedMount:not(.tiktok-feed-mode) {
+        padding-bottom: calc(88px + var(--safe-b));
+      }
+    }
+    /* Normal scroll mode inline comments box sizing */
+    #feedMount:not(.tiktok-feed-mode) .post-inline-comments-box {
+      min-height: 260px;
+      max-height: 440px;
     }
     /* Official Full-Card Inline PiP Comment Mode */
     .post-inline-comments-box {
@@ -412,7 +471,7 @@
       </div>
     </div>
     <h1 class="mt-2 text-xl font-extrabold tracking-[0.22em] text-main">MINDS BY SITH</h1>
-    <p class="mt-1.5 text-xs text-dim tracking-wide">Calm community rooms &amp; anonymous Minds</p>
+    <p class="mt-1.5 text-xs text-dim tracking-wide">Rooms &amp; anonymous posts</p>
   </div>
 
   <!-- Mobile Header -->
@@ -423,7 +482,7 @@
         <path d="M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54" stroke="var(--accent)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <span class="font-extrabold tracking-[0.05em] text-[15px] text-main">MINDS</span>
-      <span class="text-xs font-bold tracking-[0.1em] text-accent-label">SITH</span>
+      <span class="brand-sith-tag text-xs font-bold tracking-[0.1em] text-accent-label">SITH</span>
     </button>
     <div id="mobileHeaderActions" class="flex items-center gap-1"></div>
   </header>
@@ -439,7 +498,7 @@
         <div class="flex items-center gap-2.5">
           <div class="relative flex-1">
             <span id="searchIconMount" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-dim pointer-events-none"></span>
-            <input id="searchInput" type="search" aria-label="Search posts, rooms, tags or minds" placeholder="Search posts, rooms, #tags or minds..." class="w-full h-11 rounded-2xl surface-card pl-10 pr-9 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
+            <input id="searchInput" type="search" aria-label="Search" placeholder="Search..." class="w-full h-11 rounded-2xl surface-card pl-10 pr-9 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
             <button id="clearSearchBtn" type="button" aria-label="Clear search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-dim hover:text-main cursor-pointer">✕</button>
           </div>
           <div id="langSwitcher" class="hidden sm:flex items-center surface-card rounded-2xl p-1 gap-0.5 shrink-0"></div>
@@ -456,7 +515,7 @@
   </div>
 
   <!-- Mobile Lo-Fi Mini Bar -->
-  <div id="mobileMusicBar" class="hidden lg:hidden fixed bottom-[76px] inset-x-3 z-40 rounded-2xl surface-card accent-card-border px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-3">
+  <div id="mobileMusicBar" class="hidden lg:hidden fixed mobile-music-bar-pos inset-x-3 z-40 rounded-2xl surface-card accent-card-border px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5 min-w-0">
       <div id="mobileEqMount"></div>
       <div class="min-w-0">
@@ -468,10 +527,10 @@
   </div>
 
   <!-- Mobile Bottom Navigation: 1.Home  2.Rooms  3.(+)  4.Minds  5.Profile -->
-  <nav id="mobileBottomNav" aria-label="Primary navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-40 surface-header backdrop-blur-md border-t mobile-nav-safe px-2 flex items-center justify-around"></nav>
+  <nav id="mobileBottomNav" aria-label="Primary navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-40 surface-header backdrop-blur-md border-t mobile-nav-safe px-1.5 flex items-center justify-around overflow-visible"></nav>
 
   <!-- Modal Root -->
-  <div id="modalRoot" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--bg-modal)] backdrop-blur-sm"></div>
+  <div id="modalRoot" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 pb-[max(1rem,var(--safe-b))] bg-[var(--bg-modal)] backdrop-blur-sm"></div>
 
   <!-- Image Lightbox -->
   <div id="lightboxRoot" role="dialog" aria-modal="true" aria-label="Image preview" class="hidden fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4">
@@ -479,7 +538,7 @@
       <a id="lightboxDl" href="#" download aria-label="Download image" class="w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25"></a>
       <button id="lightboxClose" type="button" aria-label="Close preview" class="w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 cursor-pointer"></button>
     </div>
-    <img id="lightboxImg" src="" alt="Full preview" class="max-w-full max-h-[90vh] rounded-xl object-contain" />
+    <img id="lightboxImg" src="" alt="Full preview" class="max-w-full max-h-[85dvh] rounded-xl object-contain" />
   </div>
 
   <!-- PC Floating Feed Scroll Arrows (TikTok-style) -->
@@ -493,7 +552,7 @@
   </div>
 
   <!-- Toast -->
-  <div id="toastEl" role="status" aria-live="polite" class="hidden fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border bg-[var(--bg-surface)] accent-card-border text-main"></div>
+  <div id="toastEl" role="status" aria-live="polite" class="hidden fixed mobile-toast-pos left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border bg-[var(--bg-surface)] accent-card-border text-main max-w-[calc(100vw-2rem)] text-center"></div>
 
   <script>
     'use strict';
@@ -574,7 +633,8 @@
       music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
       ban: '<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
       user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-      reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>'
+      reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
+      moreH: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>'
     };
 
     const ic = (name, cls = 'w-4 h-4') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls} shrink-0" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
@@ -808,31 +868,31 @@
     const I18N = {
       en: {
         home: 'Home', trending: 'Trending', rooms: 'Rooms', minds: 'Minds', profile: 'Profile', upload: 'Upload',
-        chooseTitle: 'Explore Community Rooms',
-        chooseDesc: 'Only room owners can post inside rooms. Browse, react Great, comment, or share openly in Minds.',
-        enter: 'Enter Room →',
-        mindsPh: 'Share anything anonymously in Minds... (#tag optional)',
-        roomPh: 'Post an update as Room Owner... (#tag optional)',
+        chooseTitle: 'Rooms',
+        chooseDesc: 'Browse rooms or post anonymously in Minds.',
+        enter: 'Open →',
+        mindsPh: "What's on your mind?",
+        roomPh: 'Write a post...',
         postBtn: 'Post',
-        replyPh: 'Write an anonymous mind comment...',
-        replyBtn: 'Comment',
-        caughtUp: "You're All Caught Up",
-        caughtSub: 'Take a breath or step outside — you read what mattered today.',
-        hold: 'Load More Posts'
+        replyPh: 'Add a comment...',
+        replyBtn: 'Send',
+        caughtUp: "You're caught up",
+        caughtSub: 'No more posts right now.',
+        hold: 'Load more'
       },
       singlish: {
         home: 'Home', trending: 'Trending', rooms: 'Rooms', minds: 'Minds', profile: 'Profile', upload: 'Upload',
-        chooseTitle: 'Community Rooms Explore Karanna',
-        chooseDesc: 'Rooms athule post danna puluwan owner ta witharai. Onema deyak anonymous widiyata Minds tab eke danna.',
-        enter: 'Room ekata Yanna →',
-        mindsPh: 'Namak nathuwa hithana onema deyak Minds eke danna...',
-        roomPh: 'Room Owner widiyata post ekak danna...',
+        chooseTitle: 'Rooms',
+        chooseDesc: 'Rooms balanna, nathnam Minds eke anonymous post ekak danna.',
+        enter: 'Open →',
+        mindsPh: 'Mokada hithanne?',
+        roomPh: 'Post ekak liyanna...',
         postBtn: 'Post',
-        replyPh: 'Anonymous comment ekak liyanna...',
-        replyBtn: 'Comment',
-        caughtUp: "You're All Caught Up",
-        caughtSub: 'Oba adata awashya de kiyawa awasan — podi rest ekak ganna.',
-        hold: 'Thawa Posts Pennanna'
+        replyPh: 'Comment ekak danna...',
+        replyBtn: 'Send',
+        caughtUp: 'Okkomala balala iwarai',
+        caughtSub: 'Thawa posts na danata.',
+        hold: 'Thawa pennanna'
       },
       si: {
         home: 'මුල් පිටුව', trending: 'ජනප්‍රිය', rooms: 'කාමර', minds: 'Minds', profile: 'පැතිකඩ', upload: 'එක් කරන්න',
@@ -844,9 +904,9 @@
         postBtn: 'පළ කරන්න',
         replyPh: 'නිර්නාමික අදහසක් ලියන්න...',
         replyBtn: 'යවන්න',
-        caughtUp: 'ඔබ අදට අවශ්‍ය දේ කියවා අවසන්',
-        caughtSub: 'මඳක් විවේක ගෙන හිත සැහැල්ලු කරගන්න.',
-        hold: 'තව පෝස්ට් පෙන්වන්න'
+        caughtUp: 'සියල්ල බලා අවසන්',
+        caughtSub: 'දැනට තව පෝස්ට් නැත.',
+        hold: 'තව පෙන්වන්න'
       }
     };
 
@@ -863,15 +923,22 @@
     const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
     let isLight = safeGet(KEYS.theme) === 'light';
-    let prefs = loadJ(KEYS.prefs, { circadianMode: 'off', curfewMode: 'off', lang: 'en' });
+    let prefs = loadJ(KEYS.prefs, { circadianMode: 'off', curfewMode: 'off', lang: 'en', feedMode: 'snap' });
     if (prefs.circadianMode === 'auto') prefs.circadianMode = 'off';
+    if (prefs.feedMode !== 'scroll' && prefs.feedMode !== 'snap') prefs.feedMode = 'snap';
 
     let nav = 'home'; // 'home' | 'trending' | 'rooms' | 'minds' | 'profile'
     let profileTab = 'posts'; // 'posts' | 'great' | 'saved'
     let activeRoomId = null;
     let activeFilter = 'all';
     let searchQuery = '';
-    let visibleLimit = 15;
+    const PAGE_SIZE = 20;
+    let visibleLimit = PAGE_SIZE;
+    let isFeedLoading = Boolean(sb);
+    let isLoadingMore = false;
+    let hasMoreRemote = true;
+    let oldestPostIso = null;
+    let openPostMenuId = null;
 
     let videosMuted = safeGet(KEYS.vidMuted) !== 'false'; // default muted until user unmutes once
     let userInteractedOnce = false;
@@ -1204,7 +1271,7 @@
     function toast(msg, tone = 'ok') {
       const el = document.getElementById('toastEl');
       el.textContent = msg;
-      el.className = `fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border ${tone === 'err' ? 'bg-rose-950/95 border-rose-500/40 text-rose-200' : tone === 'warn' ? 'bg-amber-950/95 border-amber-500/40 text-amber-200' : 'bg-[var(--bg-surface)] accent-card-border text-main'}`;
+      el.className = `fixed mobile-toast-pos left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border max-w-[calc(100vw-2rem)] text-center ${tone === 'err' ? 'bg-rose-950/95 border-rose-500/40 text-rose-200' : tone === 'warn' ? 'bg-amber-950/95 border-amber-500/40 text-amber-200' : 'bg-[var(--bg-surface)] accent-card-border text-main'}`;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
@@ -1361,11 +1428,13 @@
           saveJ(KEYS.rooms, customRooms);
         }
 
-        const { data: pRows, error } = await sb.from('posts').select('*').order('created_at', { ascending: false }).limit(120);
+        const { data: pRows, error } = await sb.from('posts').select('*').order('created_at', { ascending: false }).limit(PAGE_SIZE);
         if (error || !Array.isArray(pRows)) return;
+        hasMoreRemote = pRows.length === PAGE_SIZE;
+        if (pRows.length) oldestPostIso = pRows[pRows.length - 1].created_at;
         const pIds = pRows.map(p => p.id), repMap = new Map();
         if (pIds.length) {
-          const { data: repRows } = await sb.from('replies').select('*').in('post_id', pIds).order('created_at', { ascending: true }).limit(2500);
+          const { data: repRows } = await sb.from('replies').select('*').in('post_id', pIds).order('created_at', { ascending: true }).limit(600);
           (repRows || []).forEach(r => { if (!repMap.has(r.post_id)) repMap.set(r.post_id, []); repMap.get(r.post_id).push(r); });
         }
         const parsedPosts = [];
@@ -1375,6 +1444,7 @@
         });
         const rIds = new Set(parsedPosts.map(p => p.id));
         posts = [...posts.filter(p => String(p.id).startsWith('local-') && !rIds.has(p.id)), ...parsedPosts];
+        MediaStore.hydratePosts(posts).then((changed) => { if (changed) renderMain(); });
 
         // Sync cross-device private messages if table exists
         if (sbCaps.pmTable !== false) {
@@ -1390,8 +1460,43 @@
           } catch {}
         }
 
-        renderAll();
       } catch {}
+      finally {
+        isFeedLoading = false;
+        renderAll();
+      }
+    }
+
+    async function fetchMoreRemotePosts() {
+      if (!sb || isLoadingMore || !hasMoreRemote || !oldestPostIso) return;
+      isLoadingMore = true;
+      renderMain();
+      try {
+        const { data: pRows, error } = await sb.from('posts')
+          .select('*')
+          .lt('created_at', oldestPostIso)
+          .order('created_at', { ascending: false })
+          .limit(PAGE_SIZE);
+        if (!error && Array.isArray(pRows)) {
+          hasMoreRemote = pRows.length === PAGE_SIZE;
+          if (pRows.length) oldestPostIso = pRows[pRows.length - 1].created_at;
+          const pIds = pRows.map(p => p.id), repMap = new Map();
+          if (pIds.length) {
+            const { data: repRows } = await sb.from('replies').select('*').in('post_id', pIds).order('created_at', { ascending: true }).limit(600);
+            (repRows || []).forEach(r => { if (!repMap.has(r.post_id)) repMap.set(r.post_id, []); repMap.get(r.post_id).push(r); });
+          }
+          const existingIds = new Set(posts.map(p => p.id));
+          pRows.forEach(row => {
+            const res = parseRaw(row, repMap.get(row.id) || []);
+            if (!res.isRoom && !existingIds.has(res.post.id)) posts.push(res.post);
+          });
+          visibleLimit += PAGE_SIZE;
+        }
+      } catch {}
+      finally {
+        isLoadingMore = false;
+        renderMain();
+      }
     }
 
     async function uploadMedia(blob, folder, ext) {
@@ -1520,7 +1625,8 @@
         vid.muted = videosMuted;
       });
       document.querySelectorAll('[data-action="toggle-video-mute"]').forEach(btn => {
-        btn.innerHTML = ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4');
+        const iconCls = btn.closest('.pip-mini-vid') ? 'w-3 h-3' : 'w-4 h-4';
+        btn.innerHTML = ic(videosMuted ? 'volX' : 'volOn', iconCls);
         btn.setAttribute('aria-label', videosMuted ? 'Unmute all videos' : 'Mute all videos');
         btn.setAttribute('title', videosMuted ? 'Tap for sound (stays ON)' : 'Sound ON (tap to mute)');
       });
@@ -1546,21 +1652,39 @@
       document.querySelectorAll('video').forEach(v => {
         if (v !== exceptEl && !v.paused) {
           try { v.pause(); } catch {}
+          if (v.id) updatePlayBadge(v.id, true);
         }
       });
     }
 
+    function ensureVideoSrc(vid) {
+      if (!vid) return;
+      const lazySrc = vid.getAttribute('data-video-src');
+      if (lazySrc && !vid.getAttribute('src')) {
+        vid.setAttribute('src', lazySrc);
+        vid.load();
+      }
+    }
+
+    function updatePlayBadge(vidId, paused) {
+      if (!vidId) return;
+      const badge = document.querySelector(`[data-play-badge="${vidId}"]`);
+      if (badge) badge.classList.toggle('hidden', !paused);
+    }
+
     function playVideoSafely(vid) {
       if (!vid) return;
+      ensureVideoSrc(vid);
       pauseAllOtherVideos(vid);
       vid.muted = videosMuted;
       const p = vid.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
           vid.muted = true;
-          vid.play().catch(() => {});
+          vid.play().catch(() => { updatePlayBadge(vid.id, true); });
         });
       }
+      updatePlayBadge(vid.id, false);
     }
 
     function syncActiveFeedVideo() {
@@ -1568,7 +1692,8 @@
       const cards = Array.from(document.querySelectorAll('#feedMount article[data-post-id]'));
       if (!cards.length) return;
       const topBound = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 112;
-      const botBound = window.innerHeight - (window.matchMedia('(min-width: 1024px)').matches ? 0 : 64);
+      const safeB = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b')) || 0;
+      const botBound = window.innerHeight - (window.matchMedia('(min-width: 1024px)').matches ? 0 : (64 + safeB));
       const centerY = (topBound + botBound) / 2;
 
       let activeCard = null, bestScore = -1;
@@ -1591,8 +1716,15 @@
         : activeCard.querySelector('video[data-feed-video]');
 
       if (activeVid) {
-        if (activeVid.paused) playVideoSafely(activeVid);
-        else pauseAllOtherVideos(activeVid);
+        if (activeVid.dataset.userPaused === '1') {
+          ensureVideoSrc(activeVid);
+          pauseAllOtherVideos(activeVid);
+          updatePlayBadge(activeVid.id, true);
+        } else if (activeVid.paused) {
+          playVideoSafely(activeVid);
+        } else {
+          pauseAllOtherVideos(activeVid);
+        }
       } else {
         pauseAllOtherVideos(null);
       }
@@ -1668,6 +1800,31 @@
       document.getElementById('mobileMusicToggle').innerHTML = ic('pause','w-4 h-4');
     }
 
+    function renderSkeletonCards(count = 3) {
+      return Array.from({ length: count }).map(() => `
+        <div class="surface-card rounded-2xl p-4 sm:p-5 space-y-3.5" aria-hidden="true">
+          <div class="flex items-center gap-3">
+            <div class="skel w-9 h-9 rounded-full shrink-0"></div>
+            <div class="space-y-1.5 flex-1">
+              <div class="skel h-3.5 w-28"></div>
+              <div class="skel h-2.5 w-16"></div>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div class="skel h-3.5 w-full"></div>
+            <div class="skel h-3.5 w-4/5"></div>
+          </div>
+          <div class="skel h-56 sm:h-64 w-full rounded-xl"></div>
+          <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+            <div class="flex gap-2">
+              <div class="skel h-8 w-16 rounded-xl"></div>
+              <div class="skel h-8 w-16 rounded-xl"></div>
+            </div>
+            <div class="skel h-8 w-8 rounded-lg"></div>
+          </div>
+        </div>`).join('');
+    }
+
     function hasPostPayload(p) {
       return Boolean((p.displayContent || '').trim() || p.photoUrl || p.videoUrl || p.audioUrl || (Array.isArray(p.pollOptions) && p.pollOptions.length >= 2));
     }
@@ -1737,7 +1894,7 @@
                   <span class="text-[17px] font-extrabold tracking-[0.06em] text-main">Minds</span>
                   <span class="text-[10px] font-bold tracking-[0.14em] text-accent-label uppercase">SITH</span>
                 </div>
-                <span class="text-[10.5px] font-medium text-dim tracking-wide">Calm Rooms &amp; Minds</span>
+                <span class="text-[10.5px] font-medium text-dim tracking-wide">Community</span>
               </div>
             </div>
           </button>
@@ -1785,7 +1942,7 @@
             <button type="button" data-action="toggle-music-menu" aria-label="Lo-Fi Calm Music" class="h-9 rounded-xl ${lofi.on||musicOpen?'nav-item-active':'nav-btn'} flex items-center justify-center cursor-pointer">${lofi.on?eqBarsHtml():ic('volX','w-[18px] h-[18px]')}</button>
             <button type="button" data-action="toggle-theme" aria-label="Toggle theme" class="h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic(isLight?'moon':'sun','w-[18px] h-[18px]')}</button>
           </div>
-          <button type="button" data-action="open-studio" class="w-full h-[38px] px-3 rounded-xl nav-btn text-[13.5px] font-semibold flex items-center gap-2.5 cursor-pointer">${ic('sliders','w-4 h-4')}<span>Mindful Studio</span></button>
+          <button type="button" data-action="open-studio" class="w-full h-[38px] px-3 rounded-xl nav-btn text-[13.5px] font-semibold flex items-center gap-2.5 cursor-pointer">${ic('sliders','w-4 h-4')}<span>Settings</span></button>
           <button type="button" data-action="open-recover-room" class="w-full h-9 px-3 rounded-xl text-[13px] font-medium flex items-center gap-2.5 text-dim hover:text-accent-label hover-surface cursor-pointer">${ic('key','w-4 h-4')}<span>Unlock My Room</span></button>
           ${currentUser
             ? `<button type="button" data-action="open-account" class="w-full p-2 rounded-xl surface-elevated hover:border-[var(--border-hover)] flex items-center gap-2.5 text-left cursor-pointer transition">
@@ -1795,21 +1952,13 @@
             : `<button type="button" data-action="open-auth" class="w-full h-10 px-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-bold flex items-center justify-center gap-2 shadow cursor-pointer transition">${googleLogoSvg('w-4 h-4')}<span>Sign in with Google</span></button>`}
         </div>`;
 
-      // Right Sidebar
-      const active = getActivePosts(), mins = Math.floor(streak.todaySeconds / 60), pts = myReplyIds.size * 2 + myPostIds.size;
-      const role = pts >= 25 ? ['Night Guide', 50, 'spark'] : pts >= 12 ? ['Spark Maker', 25, 'spark'] : pts >= 5 ? ['Calm Voice', 12, 'calm'] : ['Listener', 5, 'cool'];
-      const top = [...active].sort((a, b) => (b.replies.length * 3 + b.views) - (a.replies.length * 3 + a.views)).slice(0, 4);
-      const best = [...active].sort((a, b) => ((b.reactions?.great||0)*2 + b.replies.length) - ((a.reactions?.great||0)*2 + a.replies.length))[0];
-
-
-
       // Mobile Bottom Nav: 1.Home  2.Rooms  3.(+)  4.Minds  5.Profile
       document.getElementById('mobileBottomNav').innerHTML = `
-        <button type="button" data-action="go-nav" data-nav="home" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold cursor-pointer ${nav==='home'&&!activeRoomId?'text-accent-label':'text-dim'}">${ic('home','w-5 h-5')}<span>${esc(t.home)}</span></button>
-        <button type="button" data-action="go-nav" data-nav="rooms" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold cursor-pointer ${nav==='rooms'||activeRoomId?'text-accent-label':'text-dim'}">${ic('grid','w-5 h-5')}<span>${esc(t.rooms)}</span></button>
-        <button type="button" data-action="open-upload" aria-label="Upload post" class="w-12 h-12 -mt-5 rounded-full bg-[var(--accent)] text-[var(--accent-text)] fab-center flex items-center justify-center shrink-0 hover:scale-105 transition cursor-pointer">${ic('plus','w-6 h-6')}</button>
-        <button type="button" data-action="go-nav" data-nav="minds" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold cursor-pointer ${nav==='minds'?'text-accent-label':'text-dim'}">${greatBulbSvg(nav==='minds', 21)}<span>${esc(t.minds)}</span></button>
-        <button type="button" data-action="go-nav" data-nav="profile" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold cursor-pointer ${nav==='profile'?'text-accent-label':'text-dim'}">${myRoom ? `<span class="w-5 h-5 rounded-full overflow-hidden border-2 ${nav==='profile'?'border-[var(--accent)]':'border-[var(--border-hover)]'}">${roomAvatarImg(myRoom,'w-full h-full object-cover')}</span>` : ic('user','w-5 h-5')}<span>${esc(t.profile)}</span></button>
+        <button type="button" data-action="go-nav" data-nav="home" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold active:scale-95 transition cursor-pointer ${nav==='home'&&!activeRoomId?'text-accent-label':'text-dim'}">${ic('home','w-5 h-5')}<span>${esc(t.home)}</span></button>
+        <button type="button" data-action="go-nav" data-nav="rooms" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold active:scale-95 transition cursor-pointer ${nav==='rooms'||activeRoomId?'text-accent-label':'text-dim'}">${ic('grid','w-5 h-5')}<span>${esc(t.rooms)}</span></button>
+        <button type="button" data-action="open-upload" aria-label="Upload post" class="w-11 h-11 rounded-2xl bg-[var(--accent)] text-[var(--accent-text)] fab-center flex items-center justify-center shrink-0 active:scale-95 hover:scale-105 transition cursor-pointer">${ic('plus','w-6 h-6')}</button>
+        <button type="button" data-action="go-nav" data-nav="minds" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold active:scale-95 transition cursor-pointer ${nav==='minds'?'text-accent-label':'text-dim'}">${greatBulbSvg(nav==='minds', 21)}<span>${esc(t.minds)}</span></button>
+        <button type="button" data-action="go-nav" data-nav="profile" class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold active:scale-95 transition cursor-pointer ${nav==='profile'?'text-accent-label':'text-dim'}">${myRoom ? `<span class="w-5 h-5 rounded-full overflow-hidden border-2 ${nav==='profile'?'border-[var(--accent)]':'border-[var(--border-hover)]'}">${roomAvatarImg(myRoom,'w-full h-full object-cover')}</span>` : ic('user','w-5 h-5')}<span>${esc(t.profile)}</span></button>
       `;
     }
 
@@ -2027,11 +2176,11 @@
               <div class="flex items-center gap-2">
                 <span class="text-xs text-dim truncate">${esc(getRoom(p.roomId).name)}</span>
                 <span class="text-dim/40">•</span>
-                <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" class="h-6 px-2.5 rounded-full border border-[var(--border-hover)] bg-[var(--bg-elevated)] text-[11px] font-semibold text-sub hover:text-main hover:border-[var(--accent)] transition cursor-pointer">← Back to video</button>
+                <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" class="h-6 px-2.5 rounded-full border border-[var(--border-hover)] bg-[var(--bg-elevated)] text-[11px] font-semibold text-sub hover:text-main hover:border-[var(--accent)] transition cursor-pointer">${videoSrc ? '← Back to video' : '← Back to post'}</button>
               </div>
             </div>
             ${videoSrc ? `<div class="pip-mini-vid group">
-              <video id="${pipVidId}" src="${esc(videoSrc)}" loop playsinline autoplay ${videosMuted?'muted':''}></video>
+              <video id="${pipVidId}" src="${esc(videoSrc)}" loop playsinline webkit-playsinline autoplay ${videosMuted?'muted':''}></video>
               <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" aria-label="Expand video" title="Tap to expand video" class="absolute inset-0 w-full h-full cursor-pointer bg-gradient-to-t from-black/50 via-transparent to-transparent"></button>
               <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold tracking-wider uppercase text-white pointer-events-none">Playing</span>
               <button type="button" data-action="toggle-video-mute" data-video-id="${pipVidId}" aria-label="Toggle sound" class="absolute bottom-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/75 border border-white/15 text-white flex items-center justify-center hover:bg-black cursor-pointer">${ic(videosMuted?'volX':'volOn','w-3 h-3')}</button>
@@ -2056,7 +2205,7 @@
 
       document.querySelectorAll(`[data-action="toggle-replies"][data-post-id="${safeId}"]`).forEach(btn => {
         if (btn.closest('.post-inline-comments-box')) return;
-        btn.className = `h-9 px-3 rounded-xl flex items-center gap-1.5 border text-xs font-bold transition cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}`;
+        btn.className = `h-10 px-3 rounded-xl flex items-center gap-1.5 border text-[13px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}`;
         btn.setAttribute('aria-label', `Toggle comments (${p.replies.length})`);
         btn.innerHTML = `${mindBrainSvg('w-5 h-5')}<span>${p.replies.length > 0 ? p.replies.length : 'Minds'}</span>`;
       });
@@ -2105,7 +2254,8 @@
           const pv = drawer.querySelector('#' + pipVidId);
           if (pv) {
             const applyTime = () => { if (savedTime > 0 && isFinite(savedTime)) { try { pv.currentTime = savedTime; } catch {} } };
-            pv.addEventListener('loadedmetadata', applyTime, { once: true });
+            if (pv.readyState >= 1) applyTime();
+            else pv.addEventListener('loadedmetadata', applyTime, { once: true });
             playVideoSafely(pv);
           }
           if (focusInput) drawer.querySelector(`[data-reply-input="${safeId}"]`)?.focus();
@@ -2170,12 +2320,17 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              ${p.isMine && !isEditing && (Date.now()-new Date(p.created_at).getTime()<=300000) ? `<button type="button" data-action="start-edit-post" data-post-id="${esc(p.id)}" aria-label="Edit post" class="p-1.5 rounded-lg text-dim hover:text-main hover-surface cursor-pointer">${ic('pencil','w-3.5 h-3.5')}</button>` : ''}
-              ${canDelete && !isConfirmDel ? `<button type="button" data-action="ask-delete-post" data-post-id="${esc(p.id)}" aria-label="Delete post" class="p-1.5 rounded-lg text-dim hover:text-rose-label hover-surface cursor-pointer">${ic('trash','w-3.5 h-3.5')}</button>` : ''}
-              ${isConfirmDel ? `<div class="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1"><button type="button" data-action="confirm-delete-post" data-post-id="${esc(p.id)}" class="text-[11px] font-bold text-rose-label hover:underline cursor-pointer">Delete?</button><button type="button" data-action="cancel-delete-post" class="text-dim hover:text-main cursor-pointer">${ic('x','w-3.5 h-3.5')}</button></div>` : ''}
-              <button type="button" data-action="open-zen" data-post-id="${esc(p.id)}" aria-label="Zen focus mode" class="p-1.5 rounded-lg text-dim hover:text-main hover-surface cursor-pointer">${ic('max2','w-3.5 h-3.5')}</button>
-              <button type="button" data-action="toggle-save" data-post-id="${esc(p.id)}" aria-label="Save post" class="p-1.5 rounded-lg hover-surface cursor-pointer ${savedIds.has(p.id)?'text-accent-label':'text-dim hover:text-main'}">${ic(savedIds.has(p.id)?'bookmarkFill':'bookmark','w-3.5 h-3.5')}</button>
+            <div class="flex items-center gap-1 shrink-0 relative">
+              ${isConfirmDel ? `<div class="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1"><button type="button" data-action="confirm-delete-post" data-post-id="${esc(p.id)}" class="text-[11px] font-bold text-rose-label hover:underline cursor-pointer">Delete?</button><button type="button" data-action="cancel-delete-post" class="text-dim hover:text-main cursor-pointer">${ic('x','w-3.5 h-3.5')}</button></div>` : `
+              <button type="button" data-action="toggle-save" data-post-id="${esc(p.id)}" aria-label="Save post" class="p-2 rounded-lg hover-surface cursor-pointer ${savedIds.has(p.id)?'text-accent-label':'text-dim hover:text-main'}">${ic(savedIds.has(p.id)?'bookmarkFill':'bookmark','w-4 h-4')}</button>
+              <button type="button" data-action="toggle-post-menu" data-post-id="${esc(p.id)}" aria-label="More options" class="p-2 rounded-lg text-dim hover:text-main hover-surface cursor-pointer">${ic('moreH','w-4 h-4')}</button>
+              ${openPostMenuId === p.id ? `<div data-stop-prop="1" class="absolute right-0 top-10 z-30 w-44 rounded-xl surface-card border border-[var(--border-hover)] shadow-2xl p-1.5 space-y-0.5 text-xs font-semibold">
+                <button type="button" data-action="open-zen" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('max2','w-3.5 h-3.5')}Full View</button>
+                <button type="button" data-action="copy-share" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('share','w-3.5 h-3.5')}Share</button>
+                ${p.isMine && !isEditing && (Date.now()-new Date(p.created_at).getTime()<=300000) ? `<button type="button" data-action="start-edit-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('pencil','w-3.5 h-3.5')}Edit</button>` : ''}
+                ${!p.isMine ? `<button type="button" data-action="mute-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-sub flex items-center gap-2 cursor-pointer">${ic('eyeOff','w-3.5 h-3.5')}Hide</button><button type="button" data-action="report-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('flag','w-3.5 h-3.5')}Report</button>` : ''}
+                ${canDelete ? `<button type="button" data-action="ask-delete-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('trash','w-3.5 h-3.5')}Delete</button>` : ''}
+              </div>` : ''}`}
             </div>
           </div>
 
@@ -2187,17 +2342,16 @@
             ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" data-action="open-lightbox" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-zoom-in">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
 
             ${videoSrc ? `<div data-video-slot="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap">
-              <video id="${vidId}" data-feed-video="1" src="${esc(videoSrc)}" loop playsinline preload="metadata" ${videosMuted?'muted':''} controls ${!allowDl?'controlsList="nodownload" disablePictureInPicture oncontextmenu="return false"':''}></video>
-              <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute videos':'Mute videos'}" class="video-ctrl-btn absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
+              <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
+              <button type="button" data-action="toggle-video-play" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
+                <span data-play-badge="${vidId}" class="hidden w-14 h-14 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center shadow-lg transition">${ic('play','w-6 h-6 ml-0.5')}</span>
+              </button>
+              <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="video-ctrl-btn absolute top-3 right-3 z-10 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4')}
               </button>
-              ${!isMinds ? `<div class="absolute bottom-14 left-3 z-10 flex items-center gap-2 px-2 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15">
-                <button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="flex items-center gap-2 cursor-pointer">
-                  <span class="w-7 h-7 rounded-full overflow-hidden border border-[#FAD000] shrink-0">${roomAvatarImg(r,'w-full h-full object-cover')}</span>
-                  <span class="text-xs font-bold text-white max-w-[130px] truncate">${esc(r.name)}</span>
-                </button>
-                <button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="h-6 px-2.5 rounded-full text-[11px] font-bold transition cursor-pointer ${isFollowedRoom ? 'bg-white/20 text-white hover:bg-white/30' : 'bg-[#FAD000] text-[#090b0f] hover:brightness-110'}">${isFollowedRoom ? 'Following' : 'Follow'}</button>
-              </div>` : ''}
+              <button type="button" data-action="open-video-fullscreen" data-video-id="${vidId}" aria-label="Fullscreen" title="Fullscreen" class="video-ctrl-btn absolute bottom-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition">
+                ${ic('max2', 'w-3.5 h-3.5')}
+              </button>
             </div>` : ''}
 
             ${audioSrc ? waveformHtml(audioSrc, p.id, allowDl) : ''}
@@ -2210,25 +2364,24 @@
             </div><div class="text-[11px] font-mono-code text-dim">${totalVotes} votes</div>` : ''}
           </div>
 
-          <!-- Action Bar: GREAT (Bulb-with-S icon) | COMMENTS (Brain/Mind icon — collapsed until clicked) | Share | Hide/Report -->
-          <div class="post-action-bar pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <button type="button" data-action="toggle-great" data-post-id="${esc(p.id)}" aria-label="Great" class="h-9 px-3 rounded-xl flex items-center gap-1.5 border text-xs font-bold transition cursor-pointer ${likedGreat ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}">
-                ${greatBulbSvg(likedGreat, 21)}
+          <!-- Action Bar: GREAT (Bulb-with-S icon) | COMMENTS (Brain/Mind icon) | Share -->
+          <div class="post-action-bar pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-nowrap">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <button type="button" data-action="toggle-great" data-post-id="${esc(p.id)}" aria-label="Great" class="h-10 px-3 rounded-xl flex items-center gap-1.5 border text-[13px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${likedGreat ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] surface-elevated hover-surface text-main'}">
+                ${greatBulbSvg(likedGreat, 20)}
                 <span>Great</span>
                 ${(greatCount > 0) ? `<span class="font-mono-code text-[11px] ml-0.5">${greatCount}</span>` : ''}
               </button>
 
-              <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" aria-label="Toggle comments (${p.replies.length})" class="h-9 px-3 rounded-xl flex items-center gap-1.5 border text-xs font-bold transition cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}">
+              <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" aria-label="Toggle comments (${p.replies.length})" class="h-10 px-3 rounded-xl flex items-center gap-1.5 border text-[13px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}">
                 ${mindBrainSvg('w-5 h-5')}
                 <span>${p.replies.length > 0 ? p.replies.length : 'Minds'}</span>
               </button>
             </div>
 
-            <div class="flex items-center gap-1 text-dim text-xs">
-              <button type="button" data-action="copy-share" data-post-id="${esc(p.id)}" aria-label="Copy link" class="h-9 w-9 rounded-lg hover-surface hover:text-main flex items-center justify-center cursor-pointer">${ic('share','w-4 h-4')}</button>
-              ${!p.isMine ? `<button type="button" data-action="mute-post" data-post-id="${esc(p.id)}" title="Hide" class="h-9 w-9 rounded-lg hover-surface hover:text-main flex items-center justify-center cursor-pointer">${ic('eyeOff','w-4 h-4')}</button><button type="button" data-action="report-post" data-post-id="${esc(p.id)}" title="Report" class="h-9 w-9 rounded-lg hover-surface hover:text-rose-label flex items-center justify-center cursor-pointer">${ic('flag','w-4 h-4')}</button>` : ''}
-              ${canSeeCounts ? `<span class="ml-1 font-mono-code text-accent-label">${p.views} views</span>` : ''}
+            <div class="flex items-center gap-1 text-dim text-xs shrink-0">
+              <button type="button" data-action="copy-share" data-post-id="${esc(p.id)}" aria-label="Share" class="h-10 w-10 rounded-xl hover-surface hover:text-main flex items-center justify-center active:scale-95 cursor-pointer">${ic('share','w-4 h-4')}</button>
+              ${canSeeCounts ? `<span class="ml-0.5 font-mono-code text-dim">${p.views}</span>` : ''}
             </div>
           </div>
 
@@ -2242,17 +2395,23 @@
       const banner = document.getElementById('contextBannerMount');
       const feed = document.getElementById('feedMount');
 
-      // Disable snap mode on non-feed views; enable on single-post feed views
-      const isSnapFeed = !((nav === 'rooms' && !activeRoomId && !searchQuery.trim()) || (nav === 'trending' && !activeRoomId));
+      // Enable TikTok-style snap mode only on clean Home feed when feedMode === 'snap'
+      const isCleanHome = (nav === 'home' && !activeRoomId && !searchQuery.trim());
+      const isSnapFeed = isCleanHome && prefs.feedMode !== 'scroll';
       document.documentElement.classList.toggle('snap-feed-active', isSnapFeed);
       feed.classList.toggle('tiktok-feed-mode', isSnapFeed);
+      const pcArrows = document.getElementById('pcScrollArrows');
+      if (pcArrows) pcArrows.classList.toggle('lg:hidden', !isSnapFeed);
       const mainContainer = feed.closest('main');
-      if (mainContainer) mainContainer.classList.toggle('pb-0', isSnapFeed);
+      if (mainContainer) {
+        mainContainer.classList.toggle('pb-0', isSnapFeed);
+        mainContainer.classList.toggle('space-y-4', !isSnapFeed);
+      }
       const outerGrid = document.getElementById('appOuterGrid');
       if (outerGrid) {
         outerGrid.classList.toggle('pb-28', !isSnapFeed);
         outerGrid.classList.toggle('lg:pb-10', !isSnapFeed);
-        outerGrid.classList.toggle('pb-16', isSnapFeed);
+        outerGrid.classList.toggle('pb-20', isSnapFeed);
         outerGrid.classList.toggle('lg:pb-0', isSnapFeed);
       }
 
@@ -2384,6 +2543,10 @@
       renderInlineComposer();
 
       const list = getFilteredFeed(), vis = list.slice(0, visibleLimit);
+      if (isFeedLoading && !vis.length) {
+        feed.innerHTML = renderSkeletonCards(3);
+        return;
+      }
       if (!vis.length) {
         const emptyTitle = nav === 'profile'
           ? (profileTab === 'posts' ? 'No posts yet' : profileTab === 'great' ? 'No Great posts yet' : 'No saved posts yet')
@@ -2443,7 +2606,7 @@
             <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
             <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
             <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
-            ${list.length > visibleLimit ? `<button type="button" data-action="load-more" class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] cursor-pointer">${esc(t.hold)} (${list.length - visibleLimit} more)</button>` : ''}
+            ${(list.length > visibleLimit || hasMoreRemote) ? `<button type="button" data-action="load-more" ${isLoadingMore?'disabled':''} class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${isLoadingMore ? 'Loading...' : esc(t.hold)}</button>` : ''}
           </div>`;
         observeViews();
         return;
@@ -2454,7 +2617,7 @@
           <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
           <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
           <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
-          ${list.length > visibleLimit ? `<button type="button" data-action="load-more" class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] cursor-pointer">${esc(t.hold)} (${list.length - visibleLimit} more)</button>` : ''}
+          ${(list.length > visibleLimit || hasMoreRemote) ? `<button type="button" data-action="load-more" ${isLoadingMore?'disabled':''} class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${isLoadingMore ? 'Loading...' : esc(t.hold)}</button>` : ''}
         </div>`;
 
       syncStickyHeight();
@@ -2550,6 +2713,7 @@
       if (document.getElementById('lightboxRoot')?.classList.contains('hidden')) {
         document.body.classList.remove('overflow-hidden');
       }
+      scheduleSyncActiveVideo(140);
     }
 
     function openUploadModal(defaultRoomId) {
@@ -2807,8 +2971,8 @@
       const cnt = p.reactions?.great || 0;
       const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\\"');
       document.querySelectorAll(`[data-action="toggle-great"][data-post-id="${safeId}"]`).forEach(btn => {
-        btn.className = `h-9 px-3 rounded-xl flex items-center gap-1.5 border text-xs font-bold transition cursor-pointer ${liked ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}`;
-        btn.innerHTML = `${greatBulbSvg(liked, 21)}<span>Great</span>${cnt > 0 ? `<span class="font-mono-code text-[11px] ml-0.5">${cnt}</span>` : ''}`;
+        btn.className = `h-10 px-3 rounded-xl flex items-center gap-1.5 border text-[13px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${liked ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] surface-elevated hover-surface text-main'}`;
+        btn.innerHTML = `${greatBulbSvg(liked, 20)}<span>Great</span>${cnt > 0 ? `<span class="font-mono-code text-[11px] ml-0.5">${cnt}</span>` : ''}`;
       });
       // Update Profile tab Great counter in-place if visible
       if (nav === 'profile') {
@@ -3125,16 +3289,20 @@
     }
 
     function openStudio() {
-      showModal('Mindful Studio', 'Tune theme, language, visual warmth & calm ambience.', `
+      showModal('Settings', 'Display, language and playback.', `
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Theme</div><div class="grid grid-cols-2 gap-2">
-          <button type="button" data-action="set-theme" data-light="0" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${!isLight?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Dark Obsidian &amp; Gold</button>
-          <button type="button" data-action="set-theme" data-light="1" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${isLight?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Crisp Daylight</button>
+          <button type="button" data-action="set-theme" data-light="0" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${!isLight?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Dark</button>
+          <button type="button" data-action="set-theme" data-light="1" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${isLight?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Light</button>
         </div></div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Language</div><div class="grid grid-cols-3 gap-2">
           ${[['en','English'],['singlish','Singlish'],['si','සිංහල']].map(([c,l])=>`<button type="button" data-action="set-lang-studio" data-lang="${c}" class="h-9 rounded-xl text-xs font-bold border cursor-pointer ${prefs.lang===c?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">${l}</button>`).join('')}
         </div></div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Display Filter</div><div class="grid grid-cols-3 gap-2">
           ${[['off','Color'],['amber','Warm Amber'],['grayscale','B&W']].map(([m,l])=>`<button type="button" data-action="set-circadian" data-mode="${m}" class="h-9 rounded-xl text-xs font-semibold border cursor-pointer ${prefs.circadianMode===m?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">${l}</button>`).join('')}
+        </div></div>
+        <div class="space-y-2"><div class="text-xs font-bold text-sub">Home Feed Layout</div><div class="grid grid-cols-2 gap-2">
+          <button type="button" data-action="set-feed-mode" data-mode="snap" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode!=='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Snap Feed (Swipe)</button>
+          <button type="button" data-action="set-feed-mode" data-mode="scroll" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode==='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Classic Scroll</button>
         </div></div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Video Sound Default</div>
           <button type="button" data-action="toggle-video-mute-studio" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${!videosMuted?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
@@ -3161,7 +3329,7 @@
     function openZen(pid) {
       const p = posts.find(x => x.id === pid); if (!p) return;
       const pSrc = resolveMediaSrc(p.photoUrl, p.photoRef), vSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
-      showModal('Zen Focus Mode', getRoom(p.roomId).name, `<p class="text-lg leading-relaxed text-main whitespace-pre-wrap">${renderRichText(p.displayContent)}</p>${pSrc?`<img src="${esc(pSrc)}" alt="Preview" class="rounded-xl max-h-[55vh] mx-auto">`:''}${vSrc?`<video src="${esc(vSrc)}" controls playsinline class="rounded-xl max-h-[55vh] w-full bg-black"></video>`:''}<div class="text-xs font-mono-code text-dim">${timeAgo(p.created_at)} · ${p.reactions?.great||0} Great · ${replyLabel(p.replies.length)}</div>`, true);
+      showModal('Full View', getRoom(p.roomId).name, `<p class="text-lg leading-relaxed text-main whitespace-pre-wrap">${renderRichText(p.displayContent)}</p>${pSrc?`<img src="${esc(pSrc)}" alt="Preview" class="rounded-xl max-h-[55vh] mx-auto">`:''}${vSrc?`<video src="${esc(vSrc)}" controls playsinline webkit-playsinline class="rounded-xl max-h-[55vh] w-full bg-black"></video>`:''}<div class="text-xs font-mono-code text-dim">${timeAgo(p.created_at)} · ${p.reactions?.great||0} Great · ${replyLabel(p.replies.length)}</div>`, true);
     }
 
     function openReportModal(pid) {
@@ -3216,6 +3384,7 @@
         if (!e.target.closest('[data-stop-prop]')) {
           document.querySelectorAll('#compEmojiPop').forEach(el => el.classList.add('hidden'));
           if (musicOpen) { musicOpen = false; renderSidebars(); }
+          if (openPostMenuId) { openPostMenuId = null; renderMain(); }
         }
         return;
       }
@@ -3243,6 +3412,7 @@
         case 'set-theme': isLight = actEl.dataset.light === '1'; applyEnvironment(); renderSidebars(); openStudio(); break;
         case 'toggle-theme': isLight = !isLight; applyEnvironment(); renderSidebars(); break;
         case 'set-circadian': prefs.circadianMode = actEl.dataset.mode; saveJ(KEYS.prefs, prefs); applyEnvironment(); openStudio(); break;
+        case 'set-feed-mode': prefs.feedMode = actEl.dataset.mode; saveJ(KEYS.prefs, prefs); renderAll(); openStudio(); break;
         case 'open-auth': openAuthModal('interact with posts and rooms'); break;
         case 'google-sign-in': signInWithGoogle(); break;
         case 'google-sign-out': signOutGoogle(); break;
@@ -3347,8 +3517,15 @@
               toast(ok ? 'Link copied!' : 'Copy unavailable', ok ? 'ok' : 'warn');
             } catch { toast('Copy unavailable', 'warn'); }
           };
-          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Link copied!')).catch(fallbackCopy);
-          else fallbackCopy();
+          if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+            navigator.share({ title: 'Minds by SITH', url }).catch((err) => {
+              if (err && err.name === 'AbortError') return;
+              if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Link copied!')).catch(fallbackCopy);
+              else fallbackCopy();
+            });
+          } else if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(url).then(() => toast('Link copied!')).catch(fallbackCopy);
+          } else fallbackCopy();
           break;
         }
         case 'mute-post': if (!requireAuth('hide posts')) break; mutedIds.add(pid); saveJ(KEYS.muted, [...mutedIds]); renderAll(); toast('Hidden from feed'); break;
@@ -3366,7 +3543,37 @@
         case 'vote-poll': votePoll(pid, Number(actEl.dataset.optIdx)); break;
         case 'toggle-video-mute': toggleGlobalVideoMute(actEl.dataset.videoId); break;
         case 'toggle-video-mute-studio': toggleGlobalVideoMute(); openStudio(); break;
-        case 'load-more': visibleLimit += 15; renderMain(); break;
+        case 'toggle-post-menu':
+          e.stopPropagation();
+          openPostMenuId = (openPostMenuId === pid) ? null : pid;
+          renderMain();
+          break;
+        case 'toggle-video-play': {
+          const v = document.getElementById(actEl.dataset.videoId);
+          if (!v) break;
+          ensureVideoSrc(v);
+          if (v.paused) {
+            v.dataset.userPaused = '0';
+            playVideoSafely(v);
+          } else {
+            v.dataset.userPaused = '1';
+            v.pause();
+            updatePlayBadge(v.id, true);
+          }
+          break;
+        }
+        case 'open-video-fullscreen': {
+          const v = document.getElementById(actEl.dataset.videoId);
+          if (!v) break;
+          ensureVideoSrc(v);
+          if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+          else if (v.webkitEnterFullscreen) { try { v.webkitEnterFullscreen(); } catch {} }
+          break;
+        }
+        case 'load-more':
+          if (getFilteredFeed().length > visibleLimit) { visibleLimit += PAGE_SIZE; renderMain(); }
+          else fetchMoreRemotePosts();
+          break;
         case 'open-lightbox': {
           const p = posts.find(x => x.id === pid);
           if (!p) break;
@@ -3374,7 +3581,7 @@
           if (!src) break;
           document.getElementById('lightboxImg').src = src;
           const dl = document.getElementById('lightboxDl');
-          dl.href = src; dl.innerHTML = ic('dl','w-5 h-5');
+          dl.href = src; dl.setAttribute('download', `minds-${String(pid).replace(/[^a-zA-Z0-9_-]/g,'')}.jpg`); dl.innerHTML = ic('dl','w-5 h-5');
           document.getElementById('lightboxClose').innerHTML = ic('x','w-5 h-5');
           document.getElementById('lightboxRoot').classList.remove('hidden');
           document.body.classList.add('overflow-hidden');
@@ -3522,18 +3729,29 @@
     document.getElementById('lightboxClose').onclick = closeLightbox;
     document.getElementById('lightboxRoot').onclick = (e) => { if (e.target.id === 'lightboxRoot') closeLightbox(); };
 
-    // Search
+    // Search (debounced for smooth mobile typing)
+    let searchDebounceTimer = null;
     document.getElementById('searchInput').oninput = (e) => {
       searchQuery = e.target.value;
       document.getElementById('clearSearchBtn').classList.toggle('hidden', !searchQuery);
-      renderMain();
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => { visibleLimit = 15; renderMain(); }, 180);
     };
     document.getElementById('clearSearchBtn').onclick = () => { resetSearchBox(); renderMain(); };
     document.getElementById('mobileBrandBtn').onclick = () => goNav('home');
     document.getElementById('mobileMusicToggle').onclick = () => lofi.toggle();
 
-    // Escape key
+    // Keyboard shortcuts (Escape + Arrow navigation on Snap Feed)
     document.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable;
+      if (!typing && !isModalOpen() && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        if (document.documentElement.classList.contains('snap-feed-active')) {
+          e.preventDefault();
+          scrollFeedPost(e.key === 'ArrowDown' ? 1 : -1);
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         const veOv = document.getElementById('meVideoEditorOverlay');
         if (veOv) { veOv.querySelector('#veCancelBtn')?.click(); return; }
@@ -3590,7 +3808,7 @@
       const rc = payload?.new?.content || '';
       if (rc.startsWith(TAGS.RX_S) || rc.startsWith(TAGS.V_S) || rc.startsWith(TAGS.RPT_S)) return;
       clearTimeout(rtTimer);
-      rtTimer = setTimeout(() => fetchAll(), 600);
+      rtTimer = setTimeout(() => fetchAll(), 1200);
     };
     if (sb) {
       sb.channel('minds-live')
@@ -3616,6 +3834,11 @@
     window.addEventListener('scrollend', () => { syncActiveFeedVideo(); }, { passive: true });
     window.addEventListener('resize', () => { syncStickyHeight(); scheduleSyncActiveVideo(120); });
     window.addEventListener('load', () => { syncStickyHeight(); scheduleSyncActiveVideo(150); });
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => syncStickyHeight()).catch(() => {}); }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseAllOtherVideos(null);
+      else scheduleSyncActiveVideo(150);
+    });
 
     /* =====================================================================
        9. OFFICIAL SIMPLE MEDIA EDITOR (CLEAN, ZERO EMOJIS, EASY TO USE)
@@ -3655,8 +3878,8 @@
 
         <!-- Clean Video Preview Stage -->
         <div class="flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-5 bg-[#05070b] relative overflow-hidden">
-          <video id="veSourceVid" src="${esc(vidObj.preview)}" playsinline webkit-playsinline muted class="hidden"></video>
-          <canvas id="veCanvas" class="max-w-full max-h-full rounded-xl shadow-2xl border border-white/10 bg-black"></canvas>
+          <video id="veSourceVid" src="${esc(vidObj.preview)}" playsinline webkit-playsinline preload="auto" muted class="hidden"></video>
+          <canvas id="veCanvas" class="max-w-full max-h-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black"></canvas>
 
           <!-- Minimal Floating Transport Controls -->
           <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/15">
@@ -3777,6 +4000,7 @@
       let isExporting = false;
       let recorder = null;
       let abortExport = false;
+      let stopRequested = false;
 
       const state = {
         start: 0, end: 10, dur: 10, speed: 1, muted: false,
@@ -3846,8 +4070,9 @@
         }
 
         if (srcVid.currentTime >= state.end) {
-          if (isExporting && recorder && recorder.state === 'recording') {
-            recorder.stop();
+          if (isExporting && !stopRequested && recorder && recorder.state === 'recording') {
+            stopRequested = true;
+            try { recorder.stop(); } catch {}
           } else if (!isExporting) {
             srcVid.currentTime = state.start;
           }
@@ -4090,6 +4315,7 @@
 
         if (isExporting) return;
         abortExport = false;
+        stopRequested = false;
         isExporting = true;
         overlay.querySelector('#veExportOverlay').classList.remove('hidden');
 
