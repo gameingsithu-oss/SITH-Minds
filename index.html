@@ -672,6 +672,8 @@
     const CLOUDINARY_UPLOAD_PRESET = 'sith_minds';
     // Optional Cloudflare R2 Worker URL (only if you use R2 instead)
     const R2_UPLOAD_URL = '';
+    // Optional PC F: Drive fallback URL (via pc_media_server.js + Cloudflare Tunnel, 50 GB limit)
+    const PC_BACKUP_UPLOAD_URL = '';
 
     /* NOTE: For true production security, enforce room ownership & admin checks
        via Supabase Auth + Row Level Security (RLS) on the server side. */
@@ -1481,19 +1483,34 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
       }
 
-      // 2) Fallback to Supabase Storage (if R2_UPLOAD_URL is not set or fails)
-      if (!sb) return null;
-      const candidates = sbCaps.storageBucket
-        ? [sbCaps.storageBucket, ...['post-images', 'posts', 'post-media'].filter(b => b !== sbCaps.storageBucket)]
-        : ['post-images', 'posts', 'post-media'];
-      for (const bucket of candidates) {
+      // 2) Fallback to Supabase Storage (if Cloudinary & R2 fail or are unset)
+      if (sb) {
+        const candidates = sbCaps.storageBucket
+          ? [sbCaps.storageBucket, ...['post-images', 'posts', 'post-media'].filter(b => b !== sbCaps.storageBucket)]
+          : ['post-images', 'posts', 'post-media'];
+        for (const bucket of candidates) {
+          try {
+            const { error } = await sb.storage.from(bucket).upload(file, blob, { contentType: mime, cacheControl: '3600', upsert: false });
+            if (!error) {
+              sbCaps.storageBucket = bucket; saveSbCaps();
+              return sb.storage.from(bucket).getPublicUrl(file).data.publicUrl;
+            }
+          } catch {}
+        }
+      }
+
+      // 3) Final fallback: PC F: Drive server (50 GB cap) when both cloud hosts are full
+      if (PC_BACKUP_UPLOAD_URL) {
         try {
-          const { error } = await sb.storage.from(bucket).upload(file, blob, { contentType: mime, cacheControl: '3600', upsert: false });
-          if (!error) {
-            sbCaps.storageBucket = bucket; saveSbCaps();
-            return sb.storage.from(bucket).getPublicUrl(file).data.publicUrl;
+          const endpoint = PC_BACKUP_UPLOAD_URL.replace(/\/+$/, '') + '/' + file;
+          const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob });
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            if (json && json.url) return json.url;
           }
-        } catch {}
+        } catch (err) {
+          console.warn('PC F: drive backup upload failed:', err);
+        }
       }
       return null;
     }
@@ -2335,10 +2352,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
               ? `<button type="button" data-action="load-saved-photo" data-post-id="${esc(p.id)}" class="w-full h-36 rounded-xl surface-elevated border border-dashed border-[var(--border-hover)] hover:border-[var(--accent)] flex flex-col items-center justify-center gap-2 text-sub hover:text-main cursor-pointer transition">${ic('image','w-6 h-6 text-accent-label')}<span class="text-xs font-bold">Tap to load photo</span><span class="text-[11px] text-dim">Data Saver is ON</span></button>`
               : `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>`) : ''}
 
-            ${videoSrc ? `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap">
-              <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
+            ${videoSrc ? (() => { const _poster = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_720/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
+              <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" ${_poster ? `poster="${esc(_poster)}"` : ''} loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
               <button type="button" data-action="toggle-video-play" data-post-id="${esc(p.id)}" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
-                <span data-play-badge="${vidId}" class="${prefs.dataSaver ? '' : 'hidden'} w-14 h-14 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 text-white flex flex-col items-center justify-center shadow-lg transition">${ic('play','w-6 h-6 ml-0.5')}</span>
+                <span data-play-badge="${vidId}" class="w-16 h-16 rounded-full bg-black/60 backdrop-blur-sm border border-white/25 text-white flex items-center justify-center shadow-xl transition group-hover:scale-105">${ic('play','w-7 h-7 ml-0.5')}</span>
               </button>
               <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="video-ctrl-btn absolute top-3 right-3 z-10 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4')}
@@ -2346,7 +2363,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
               <button type="button" data-action="open-video-fullscreen" data-video-id="${vidId}" aria-label="Fullscreen" title="Fullscreen" class="video-ctrl-btn absolute bottom-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic('max2', 'w-3.5 h-3.5')}
               </button>
-            </div>` : ''}
+            </div>`; })() : ''}
 
             ${audioSrc ? waveformHtml(audioSrc, p.id, allowDl) : ''}
 
