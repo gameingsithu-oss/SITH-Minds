@@ -783,6 +783,7 @@
       V_S: '\u2063V:', V_E: ':V\u2063',
       RX_S: '\u2063RX:', RX_E: ':RX\u2063',
       PR_S: '\u2063PR:', PR_E: ':PR\u2063',
+      CM_S: '\u2063CM:', CM_E: ':CM\u2063',
       OWN_S: '\u2063OWN:', OWN_E: ':OWN\u2063',
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
@@ -793,6 +794,7 @@
     const REMOVED_ROOM_NAMES = new Set(['general hall', 'late night lounge', 'campus & tech', 'anime', 'safe confessions', 'honest advice']);
     const isRemovedRoom = (r) => {
       if (!r) return true;
+      if (r.isCustom) return false;
       const id = String(r.id || '').toLowerCase();
       const nm = String(r.name || '').trim().toLowerCase();
       return REMOVED_ROOM_IDS.has(id) || REMOVED_ROOM_NAMES.has(nm);
@@ -983,6 +985,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     }
     let replyDrafts = {};
     let replyToTarget = {}; // { [postId]: { id: replyId, snippet: string } | null }
+    let replyMedia = {}; // { [postId]: { blob, ext, preview, isVideo, meta } }
     let revealedCws = new Set();
     let confirmDeletePostId = null;
     let editingPostId = null;
@@ -1302,7 +1305,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           reactions.great++;
         } else {
           const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
-          replies.push({ ...r, parent_id: r.parent_id || pr.val || null, content: pr.rest.trim() });
+          const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
+          replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
         }
       });
       const colLikes = Number(raw.likes_count ?? raw.likes ?? 0);
@@ -1818,7 +1822,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     const replyLabel = (n) => `${n} ${n === 1 ? 'mind' : 'minds'}`;
     const getActivePosts = () => {
       const now = Date.now();
-      return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !REMOVED_ROOM_IDS.has(String(p.roomId || '').toLowerCase()) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
+      return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !isRemovedRoom(getRoom(p.roomId)) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
     };
 
     function getFilteredFeed() {
@@ -2112,6 +2116,99 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       return { name: a + n, color, initials: a[0] + n[0] };
     }
 
+    function renderReplyMediaHtml(mediaUrl, replyId) {
+      if (!mediaUrl || !isSafeUrl(mediaUrl)) return '';
+      if (isVideoUrl(mediaUrl)) {
+        const poster = (mediaUrl.includes('res.cloudinary.com') && mediaUrl.includes('/video/upload/'))
+          ? mediaUrl.replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_480/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2')
+          : '';
+        return `<div class="mt-1.5 rounded-xl overflow-hidden bg-black/80 max-w-[260px]"><video src="${esc(mediaUrl)}" ${poster ? `poster="${esc(poster)}"` : ''} controls playsinline webkit-playsinline preload="none" class="w-full max-h-[240px] object-contain"></video></div>`;
+      }
+      return `<div class="mt-1.5"><img src="${esc(mediaUrl)}" alt="Comment attachment" loading="lazy" data-action="preview-reply-img" data-img-url="${esc(mediaUrl)}" class="max-h-48 max-w-[260px] rounded-xl object-contain bg-black/30 cursor-pointer border border-[var(--border-subtle)]" /></div>`;
+    }
+
+    function renderReplyFormHtml(p, compact = false) {
+      const repTarget = replyToTarget[p.id];
+      const med = replyMedia[p.id];
+      const hCls = compact ? 'h-9' : 'h-10';
+      return `<form data-reply-form="${esc(p.id)}" class="space-y-1.5 ${compact ? '' : 'pt-1'}">
+        ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
+        ${med ? `<div class="flex items-center gap-2 surface-elevated rounded-xl p-1.5 pr-2.5 w-fit max-w-full border border-[var(--accent-border)]">
+          ${med.isVideo
+            ? `<video src="${esc(med.preview)}" muted playsinline class="w-12 h-10 rounded-lg object-cover bg-black shrink-0"></video>`
+            : `<img src="${esc(med.preview)}" alt="Preview" class="w-10 h-10 rounded-lg object-cover bg-black shrink-0" />`}
+          <span class="text-[11px] font-semibold text-sub truncate">${esc(med.meta)}</span>
+          <button type="button" data-action="clear-reply-media" data-post-id="${esc(p.id)}" class="text-rose-label hover:opacity-80 cursor-pointer ml-1">${ic('x','w-3.5 h-3.5')}</button>
+        </div>` : ''}
+        <div class="flex gap-1.5 items-center">
+          <input type="file" accept="image/*,video/*" data-reply-file="${esc(p.id)}" class="hidden" />
+          <button type="button" data-action="pick-reply-media" data-post-id="${esc(p.id)}" title="Photo / Meme / Video (under 60s)" aria-label="Attach photo, meme, or short video" class="${hCls} w-10 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-sub hover:text-accent-label flex items-center justify-center shrink-0 cursor-pointer">${ic('imagePlus','w-4 h-4')}</button>
+          <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 min-w-0 ${hCls} rounded-xl surface-elevated px-3 text-xs sm:text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
+          <button type="submit" class="${hCls} px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
+        </div>
+      </form>`;
+    }
+
+    function pickReplyMedia(pid, file) {
+      if (!file) return;
+      const isVid = file.type.startsWith('video/');
+      if (isVid) {
+        if (file.size > 45 * 1024 * 1024) return toast('Comment video must be under 45 MB and 60s', 'warn');
+        const tempUrl = URL.createObjectURL(file);
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => {
+          if (isFinite(probe.duration) && probe.duration > 60) {
+            URL.revokeObjectURL(tempUrl);
+            toast('Comment video must be 60 seconds or less!', 'warn');
+            return;
+          }
+          if (replyMedia[pid]?.preview) revokeUrl(replyMedia[pid].preview);
+          const ext = (file.name.split('.').pop() || 'mp4').toLowerCase();
+          replyMedia[pid] = { blob: file, ext, preview: tempUrl, isVideo: true, meta: `${Math.round(probe.duration || 0)}s video` };
+          updatePostCommentsDom(pid, false);
+        };
+        probe.onerror = () => { URL.revokeObjectURL(tempUrl); toast('Could not read that video', 'err'); };
+        probe.src = tempUrl;
+        return;
+      }
+      if (!file.type.startsWith('image/')) return toast('Choose a photo, GIF/meme, or short video (<60s)', 'warn');
+      compressImage(file, 960).then(res => {
+        if (replyMedia[pid]?.preview) revokeUrl(replyMedia[pid].preview);
+        replyMedia[pid] = { blob: res.blob, ext: res.ext, preview: res.preview, isVideo: false, meta: file.type === 'image/gif' ? 'GIF / Meme' : 'Photo' };
+        updatePostCommentsDom(pid, false);
+      }).catch(() => toast('Could not load that image', 'err'));
+    }
+
+    function openReportReplyModal(pid, rid) {
+      if (!requireAuth('report comments')) return;
+      const reasons = ['Spam / Flood', 'Harassment / Abuse', 'Hate Speech', 'Privacy Issue', 'Inappropriate Media', 'Other'];
+      showModal('Report Comment', 'Anonymous report for moderator review.', `
+        <div class="grid grid-cols-2 gap-2" id="rptRepReasons">
+          ${reasons.map((r,i)=>`<button type="button" data-rpt-reason="${esc(r)}" class="h-9 rounded-xl text-xs font-semibold border cursor-pointer ${i===0?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">${esc(r)}</button>`).join('')}
+        </div>
+        <textarea id="rptRepNote" rows="2" maxlength="200" placeholder="Optional note..." class="w-full rounded-xl surface-elevated p-3 text-xs text-main"></textarea>
+        <div class="flex justify-end gap-2"><button type="button" data-action="close-modal" class="h-9 px-3 rounded-xl surface-elevated text-xs text-sub cursor-pointer">Cancel</button><button type="button" id="submitRptRepBtn" class="h-9 px-4 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer">Submit</button></div>`);
+      let selected = reasons[0];
+      document.querySelectorAll('#rptRepReasons button').forEach(btn => {
+        btn.onclick = () => {
+          selected = btn.dataset.rptReason;
+          document.querySelectorAll('#rptRepReasons button').forEach(b => b.className = 'h-9 rounded-xl text-xs font-semibold border cursor-pointer surface-elevated text-sub');
+          btn.className = 'h-9 rounded-xl text-xs font-semibold border cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label';
+        };
+      });
+      document.getElementById('submitRptRepBtn').onclick = async () => {
+        const note = (document.getElementById('rptRepNote')?.value || '').trim();
+        closeModal();
+        if (sb && !String(pid).startsWith('local-')) {
+          try {
+            await sb.from('replies').insert([{ post_id: pid, content: `${TAGS.RPT_S}${JSON.stringify({ type: 'reply', replyId: rid, reason: selected, note, at: new Date().toISOString() })}${TAGS.RPT_E}` }]);
+          } catch {}
+        }
+        toast('Comment reported — thank you', 'warn');
+      };
+    }
+
     function renderReplyTree(post, parentId = null, depth = 0) {
       const children = post.replies.filter(r => (r.parent_id || null) === parentId);
       if (!children.length) return '';
@@ -2129,10 +2226,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                 </div>
                 <div class="flex items-center gap-2">
                   ${!isCurfew() ? `<button type="button" data-action="set-reply-target" data-post-id="${esc(post.id)}" data-reply-id="${esc(depth >= 3 ? (parentId || rp.id) : rp.id)}" data-snippet="${esc((rp.content||'').slice(0,40))}" class="text-[11px] font-semibold text-accent-label hover:underline flex items-center gap-1 cursor-pointer">${ic('reply','w-3 h-3')}Reply</button>` : ''}
+                  ${!myReplyIds.has(rp.id) ? `<button type="button" data-action="report-reply" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" title="Report comment" aria-label="Report comment" class="text-dim hover:text-rose-label cursor-pointer">${ic('flag','w-3.5 h-3.5')}</button>` : ''}
                   ${myReplyIds.has(rp.id) ? `<button type="button" data-action="delete-reply" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" aria-label="Delete reply" class="text-dim hover:text-rose-label cursor-pointer">${ic('trash','w-3.5 h-3.5')}</button>` : ''}
                 </div>
               </div>
-              <p class="text-[14px] text-sub whitespace-pre-wrap break-words">${renderRichText(rp.content)}</p>
+              ${rp.content ? `<p class="text-[14px] text-sub whitespace-pre-wrap break-words">${renderRichText(rp.content)}</p>` : ''}
+              ${renderReplyMediaHtml(rp.mediaUrl, rp.id)}
             </div>
             ${subHtml ? `<div class="reply-children space-y-1.5">${subHtml}</div>` : ''}
           </div>`;
@@ -2147,13 +2246,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                <span class="text-sub font-medium">Room එකක comment කරන්න ඔයාට Room එකක් තියෙන්න ඕනේ (නැත්නම් <strong>Minds</strong> එකේ නිර්නාමිකව comment කරන්න).</span>
                <button type="button" data-action="open-create-room" class="h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold cursor-pointer">+ Create Room</button>
              </div>`
-          : (!currentUser ? `<button type="button" data-action="open-auth" class="w-full h-9 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs font-semibold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer transition">${googleLogoSvg('w-3.5 h-3.5')}<span>Sign in with Google to comment</span></button>` : !isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-2 pt-1">
-          ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
-          <div class="flex gap-2">
-            <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 h-10 rounded-xl surface-elevated px-3.5 text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
-            <button type="submit" class="h-10 px-3.5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1.5 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
-          </div>
-        </form>` : '')}`;
+          : (!currentUser ? `<button type="button" data-action="open-auth" class="w-full h-9 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs font-semibold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer transition">${googleLogoSvg('w-3.5 h-3.5')}<span>Sign in with Google to comment</span></button>` : !isCurfew() ? renderReplyFormHtml(p, false) : '')}`;
     }
 
     function renderInlinePipComments(p, videoSrc) {
@@ -2165,13 +2258,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
              <span class="text-sub font-medium">Room එකක comment කරන්න ඔයාට Room එකක් තියෙන්න ඕනේ.</span>
              <button type="button" data-action="open-create-room" class="h-7 px-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold cursor-pointer">+ Create Room</button>
            </div>`
-        : (!currentUser ? `<button type="button" data-action="open-auth" class="w-full h-9 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs font-semibold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer transition">${googleLogoSvg('w-3.5 h-3.5')}<span>Sign in with Google to comment</span></button>` : !isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-1.5">
-            ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
-            <div class="flex gap-2">
-              <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 h-9 rounded-xl surface-elevated px-3 text-xs sm:text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
-              <button type="submit" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
-            </div>
-          </form>` : '');
+        : (!currentUser ? `<button type="button" data-action="open-auth" class="w-full h-9 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs font-semibold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer transition">${googleLogoSvg('w-3.5 h-3.5')}<span>Sign in with Google to comment</span></button>` : !isCurfew() ? renderReplyFormHtml(p, true) : '');
 
       return `
         <div class="post-inline-comments-box">
@@ -2245,13 +2332,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                      <span class="text-sub font-medium">Room එකක comment කරන්න ඔයාට Room එකක් තියෙන්න ඕනේ.</span>
                      <button type="button" data-action="open-create-room" class="h-7 px-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold cursor-pointer">+ Create Room</button>
                    </div>`
-                : (!currentUser ? `<button type="button" data-action="open-auth" class="w-full h-9 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs font-semibold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer transition">${googleLogoSvg('w-3.5 h-3.5')}<span>Sign in with Google to comment</span></button>` : !isCurfew() ? `<form data-reply-form="${esc(p.id)}" class="space-y-1.5">
-                    ${repTarget ? `<div class="flex items-center justify-between text-[11px] px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-accent-label"><span>Replying to: "${esc(repTarget.snippet)}..."</span><button type="button" data-action="clear-reply-target" data-post-id="${esc(p.id)}" class="font-bold cursor-pointer">✕</button></div>` : ''}
-                    <div class="flex gap-2">
-                      <input type="text" maxlength="320" data-reply-input="${esc(p.id)}" value="${esc(replyDrafts[p.id]||'')}" placeholder="${repTarget ? 'Write a reply...' : esc((I18N[prefs.lang]||I18N.en).replyPh)}" class="flex-1 h-9 rounded-xl surface-elevated px-3 text-xs sm:text-sm text-main focus:outline-none focus:border-[var(--accent)]" />
-                      <button type="submit" class="h-9 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span class="hidden sm:inline">${esc((I18N[prefs.lang]||I18N.en).replyBtn)}</span></button>
-                    </div>
-                  </form>` : '');
+                : (!currentUser ? `<button type="button" data-action="open-auth" class="w-full h-9 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs font-semibold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer transition">${googleLogoSvg('w-3.5 h-3.5')}<span>Sign in with Google to comment</span></button>` : !isCurfew() ? renderReplyFormHtml(p, true) : '');
             }
             if (focusInput) existingBox.querySelector(`[data-reply-input="${safeId}"]`)?.focus();
             return;
@@ -2960,13 +3041,25 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         return openCreateRoom();
       }
       const txt = (replyDrafts[pid] || '').trim();
-      if (!txt) return;
-      const bad = checkSafety(txt); if (bad) return toast(bad, 'err');
+      const med = replyMedia[pid] || null;
+      if (!txt && !med) return;
+      if (txt) { const bad = checkSafety(txt); if (bad) return toast(bad, 'err'); }
+
+      let mediaUrl = null;
+      if (med) {
+        toast(med.isVideo ? 'Uploading video...' : 'Uploading photo...');
+        mediaUrl = await uploadMedia(med.blob, med.isVideo ? 'videos' : 'photos', med.ext);
+        if (!mediaUrl) {
+          mediaUrl = med.preview;
+        }
+      }
+
       const target = replyToTarget[pid];
-      const packedContent = target ? `${TAGS.PR_S}${target.id}${TAGS.PR_E}${txt}` : txt;
+      const packedMedia = (mediaUrl && !mediaUrl.startsWith('blob:')) ? `${TAGS.CM_S}${mediaUrl}${TAGS.CM_E}` : '';
+      const packedContent = `${target ? `${TAGS.PR_S}${target.id}${TAGS.PR_E}` : ''}${packedMedia}${txt}`;
 
       ignoreRealtimeUntil = Date.now() + 3500;
-      let rep = { id: 'local-r-' + Date.now(), post_id: pid, parent_id: target ? target.id : null, content: txt, created_at: new Date().toISOString() };
+      let rep = { id: 'local-r-' + Date.now(), post_id: pid, parent_id: target ? target.id : null, mediaUrl, content: txt, created_at: new Date().toISOString() };
       let syncErr = false;
       if (sb && !String(pid).startsWith('local-')) {
         try {
@@ -2974,7 +3067,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           if (error) syncErr = true;
           else if (data) {
             const pr = extractTag(data.content || '', TAGS.PR_S, TAGS.PR_E);
-            rep = { ...data, parent_id: target ? target.id : (pr.val || null), content: pr.rest.trim() };
+            const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
+            rep = { ...data, parent_id: target ? target.id : (pr.val || null), mediaUrl: cm.val || mediaUrl, content: cm.rest.trim() };
           }
         } catch { syncErr = true; }
       }
@@ -2987,6 +3081,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
       replyDrafts[pid] = '';
       replyToTarget[pid] = null;
+      if (replyMedia[pid]) {
+        if (replyMedia[pid].preview && replyMedia[pid].preview !== mediaUrl) revokeUrl(replyMedia[pid].preview);
+        delete replyMedia[pid];
+      }
       openReplies.add(pid);
       ignoreRealtimeUntil = Date.now() + 3000;
       updatePostCommentsDom(pid, false);
@@ -3532,6 +3630,30 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           updatePostCommentsDom(pid, true);
           break;
         case 'delete-reply': deleteReply(pid, actEl.dataset.replyId); break;
+        case 'report-reply': openReportReplyModal(pid, actEl.dataset.replyId); break;
+        case 'pick-reply-media': {
+          if (!requireAuth('attach media to comments')) break;
+          const safePid = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\"');
+          document.querySelector(`[data-reply-file="${safePid}"]`)?.click();
+          break;
+        }
+        case 'clear-reply-media': {
+          if (replyMedia[pid]?.preview) revokeUrl(replyMedia[pid].preview);
+          delete replyMedia[pid];
+          updatePostCommentsDom(pid, false);
+          break;
+        }
+        case 'preview-reply-img': {
+          const url = actEl.dataset.imgUrl;
+          if (!url || !isSafeUrl(url)) break;
+          document.getElementById('lightboxImg').src = url;
+          const dl = document.getElementById('lightboxDl');
+          dl.href = url; dl.setAttribute('download', 'comment-media'); dl.innerHTML = ic('dl','w-5 h-5');
+          document.getElementById('lightboxClose').innerHTML = ic('x','w-5 h-5');
+          document.getElementById('lightboxRoot').classList.remove('hidden');
+          document.body.classList.add('overflow-hidden');
+          break;
+        }
         case 'toggle-save': {
           if (!requireAuth('save posts')) break;
           const added = !savedIds.has(pid);
@@ -3787,6 +3909,13 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         replyDrafts[e.target.dataset.replyInput] = e.target.value;
       }
     });
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.dataset && e.target.dataset.replyFile) {
+        const f = e.target.files && e.target.files[0];
+        if (f) pickReplyMedia(e.target.dataset.replyFile, f);
+        e.target.value = '';
+      }
+    });
     document.addEventListener('submit', (e) => {
       const form = e.target.closest('[data-reply-form]');
       if (form) { e.preventDefault(); sendReply(form.dataset.replyForm); }
@@ -3970,7 +4099,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           }
           if (p.replies.some(x => x.id === r.id)) return;
           const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
-          p.replies.push({ ...r, parent_id: r.parent_id || pr.val || null, content: pr.rest.trim() });
+          const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
+          p.replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
           updatePostCommentsDom(p.id, false);
         })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'replies' }, (payload) => {
