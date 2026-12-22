@@ -140,22 +140,12 @@
     /* Splash & EQ Animations */
     @keyframes splashOuter { 0%{transform:scale(.85);opacity:0} 30%{transform:scale(1);opacity:.95} 100%{transform:scale(1.5);opacity:0} }
     @keyframes splashRing { 0%{transform:scale(.65);opacity:0} 40%{transform:scale(1.05);opacity:1} 100%{transform:scale(1);opacity:1} }
-    @keyframes eqBounce { 0%,100%{transform:scaleY(.28);opacity:.72} 50%{transform:scaleY(1);opacity:1} }
     @keyframes wavePlay { 0%,100%{transform:scaleY(.76)} 50%{transform:scaleY(1.16)} }
-    @keyframes glowPulse { 0%,100%{box-shadow:0 0 0 0 rgba(250,208,0,.35)} 50%{box-shadow:0 0 0 7px rgba(250,208,0,0)} }
     .anim-outer { transform-origin:100px 100px; animation:splashOuter 1.3s ease forwards; }
     .anim-ring { transform-origin:100px 100px; animation:splashRing 1.1s ease forwards; }
-    .eq-bar { transform-origin:bottom center; animation:eqBounce .9s ease-in-out infinite; }
     .wave-bar-active { transform-origin:center; animation:wavePlay .85s ease-in-out infinite; }
-    .music-glow-pulse { animation:glowPulse 1.8s ease-out infinite; }
 
-    /* Circadian Filters */
-    .circadian-overlay { transition: backdrop-filter 0.45s ease, background-color 0.45s ease; }
-    .circadian-off { backdrop-filter: none; background: transparent; }
-    .circadian-grayscale { backdrop-filter: grayscale(100%) contrast(1.04); background: rgba(9, 11, 15, 0.04); }
-    .circadian-amber { backdrop-filter: sepia(82%) saturate(130%) brightness(88%); background: rgba(180, 95, 12, 0.14); }
-
-    /* Video Autoplay Container */
+/* Video Autoplay Container */
     .video-feed-wrap {
       position: relative;
       background: #050608;
@@ -415,67 +405,7 @@
       scroll-margin-top: var(--sticky-h);
       margin-top: 12px !important;
     }
-    /* Simple Pro Media Editor Styles */
-    .me-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: var(--border-hover);
-      outline: none;
-      cursor: pointer;
-    }
-    .me-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--accent);
-      border: 2.5px solid #090b0f;
-      box-shadow: 0 2px 8px rgba(250, 208, 0, 0.45);
-      cursor: pointer;
-    }
-    .me-slider::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--accent);
-      border: 2.5px solid #090b0f;
-      box-shadow: 0 2px 8px rgba(250, 208, 0, 0.45);
-      cursor: pointer;
-    }
-    .me-editor-shell {
-      height: 100dvh;
-      max-height: 100dvh;
-      padding-top: env(safe-area-inset-top, 0px);
-      touch-action: manipulation;
-    }
-    .me-editor-bottom {
-      padding-bottom: max(0.875rem, env(safe-area-inset-bottom, 0px));
-    }
-    .me-tab-btn {
-      letter-spacing: 0.01em;
-    }
-    .me-tab-btn.active {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
-      box-shadow: 0 4px 14px rgba(250, 208, 0, 0.24);
-    }
-    .me-chip.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent-label);
-      box-shadow: 0 0 0 1px rgba(250, 208, 0, 0.22);
-    }
-    @media (pointer: coarse) {
-      .me-slider { height: 7px; }
-      .me-slider::-webkit-slider-thumb { width: 22px; height: 22px; }
-      .me-slider::-moz-range-thumb { width: 22px; height: 22px; }
-    }
-  </style>
+</style>
   <script>
     try {
       if (localStorage.getItem('sith_minds_theme_v1') === 'light') {
@@ -486,7 +416,6 @@
   </script>
 </head>
 <body class="min-h-screen">
-  <div id="circadianOverlay" class="fixed inset-0 z-[90] pointer-events-none circadian-overlay circadian-off"></div>
   <div id="ptrIndicator" class="lg:hidden px-3.5 py-2 rounded-full surface-card accent-card-border shadow-xl flex items-center gap-2 text-xs font-bold text-main">
     <span id="ptrIcon" class="w-4 h-4 rounded-full border-2 border-[var(--accent)] border-t-transparent inline-block"></span>
     <span id="ptrLabel">Pull to refresh</span>
@@ -549,18 +478,6 @@
     </main>
 
     <!-- Right Sidebar removed for clean wide feed -->
-  </div>
-
-  <!-- Mobile Lo-Fi Mini Bar -->
-  <div id="mobileMusicBar" class="hidden lg:hidden fixed mobile-music-bar-pos inset-x-3 z-40 rounded-2xl surface-card accent-card-border px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div id="mobileEqMount"></div>
-      <div class="min-w-0">
-        <div id="mobileMusicName" class="text-[13px] font-bold text-main truncate">Midnight Rhodes</div>
-        <div class="text-xs text-dim">Now playing · Calm audio</div>
-      </div>
-    </div>
-    <button id="mobileMusicToggle" type="button" aria-label="Pause Lo-Fi music" class="w-8 h-8 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] flex items-center justify-center shrink-0 music-glow-pulse cursor-pointer"></button>
   </div>
 
   <!-- Mobile Bottom Navigation: 1.Home  2.Rooms  3.(+)  4.Minds  5.Profile -->
@@ -676,7 +593,6 @@
     };
 
     const ic = (name, cls = 'w-4 h-4') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls} shrink-0" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
-    const eqBarsHtml = (h = 'h-3.5') => `<span class="inline-flex items-end gap-[2.5px] ${h} shrink-0" aria-hidden="true"><span class="w-[3px] h-full rounded-full bg-[var(--accent)] eq-bar"></span><span class="w-[3px] h-full rounded-full bg-[var(--accent)] eq-bar" style="animation-delay:.18s"></span><span class="w-[3px] h-full rounded-full bg-[var(--accent)] eq-bar" style="animation-delay:.32s"></span><span class="w-[3px] h-full rounded-full bg-[var(--accent)] eq-bar" style="animation-delay:.12s"></span></span>`;
 
     const svgUri = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 
@@ -908,7 +824,7 @@
 
     const I18N = {
       en: {
-        home: 'Home', trending: 'Trending', rooms: 'Rooms', minds: 'Minds', profile: 'Profile', upload: 'Upload',
+        home: 'Home', trending: 'Top', rooms: 'Rooms', minds: 'Minds', profile: 'Me', upload: 'New Post',
         chooseTitle: 'Rooms',
         chooseDesc: 'Browse rooms or post anonymously in Minds.',
         enter: 'Open →',
@@ -922,7 +838,7 @@
         hold: 'Load more'
       },
       singlish: {
-        home: 'Home', trending: 'Trending', rooms: 'Rooms', minds: 'Minds', profile: 'Profile', upload: 'Upload',
+        home: 'Home', trending: 'Top', rooms: 'Rooms', minds: 'Minds', profile: 'Me', upload: 'New Post',
         chooseTitle: 'Rooms',
         chooseDesc: 'Rooms balanna, nathnam Minds eke anonymous post ekak danna.',
         enter: 'Open →',
@@ -951,21 +867,13 @@
       }
     };
 
-    const LOFI_TRACKS = [
-      { id: 'rhodes', name: 'Midnight Rhodes', sub: 'Warm lo-fi piano chords & vinyl' },
-      { id: 'sunset', name: 'Sunset Study', sub: 'Soft ambient lo-fi synth drift' },
-      { id: 'rain', name: 'Rainy Colombo', sub: 'Gentle brown-noise rain hush' },
-      { id: 'forest', name: 'Quiet Forest', sub: 'Breeze & delicate night chimes' }
-    ];
-
-    const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); return v !== null ? v : fb; } catch { return fb; } };
+const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); return v !== null ? v : fb; } catch { return fb; } };
     const safeSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
     const loadJ = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
     const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
     let isLight = safeGet(KEYS.theme) === 'light';
-    let prefs = loadJ(KEYS.prefs, { circadianMode: 'off', curfewMode: 'off', lang: 'en', feedMode: 'snap', dataSaver: false });
-    if (prefs.circadianMode === 'auto') prefs.circadianMode = 'off';
+    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: false });
     if (prefs.feedMode !== 'scroll' && prefs.feedMode !== 'snap') prefs.feedMode = 'snap';
     if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = false;
     let pinnedPostIds = new Set(loadJ(KEYS.pinned, []));
@@ -1037,14 +945,7 @@
       return status === 404 || code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || code === '42883';
     };
 
-    const todayStr = () => new Date().toISOString().slice(0, 10);
-    let streak = loadJ(KEYS.streak, { todayDate: todayStr(), todaySeconds: 0, streakDays: 3 });
-    if (streak.todayDate !== todayStr()) {
-      streak = { todayDate: todayStr(), todaySeconds: 0, streakDays: streak.todaySeconds <= 1800 ? (streak.streakDays || 1) + 1 : 1 };
-      saveJ(KEYS.streak, streak);
-    }
-
-    // Comment drawer state (ALL collapsed by default — opens only when Brain/Mind icon is clicked)
+// Comment drawer state (ALL collapsed by default — opens only when Brain/Mind icon is clicked)
     let openReplies = new Set();
     function syncStickyHeight() {
       const hdr = document.getElementById('feedStickyHeader');
@@ -1084,7 +985,7 @@
       text: typeof savedDraft.text === 'string' ? savedDraft.text : '',
       cwOpen: Boolean(savedDraft.cwOpen),
       cwText: typeof savedDraft.cwText === 'string' ? savedDraft.cwText : '',
-      is24h: false, allowDl: true,
+      is24h: false, allowDl: true, showMoreOpts: false,
       pollMode: 'none', pollOpts: ['', ''],
       img: null, vid: null, aud: null, rawAud: null,
       voiceMask: 'deep', recording: false, recSec: 0
@@ -1092,7 +993,7 @@
     const saveDraftNow = () => saveJ(KEYS.draft, { text: compState.text, cwText: compState.cwText, cwOpen: compState.cwOpen });
     const clearDraftNow = () => { try { localStorage.removeItem(KEYS.draft); } catch {} };
     let mediaRecorder = null, recInterval = null, recStream = null, isSubmitting = false;
-    let musicOpen = false, viewObserver = null, videoAutoObserver = null;
+    let viewObserver = null, videoAutoObserver = null;
     let activeAudioEl = null, activeAudioWid = null, selectedPmThread = '';
     let roomDraftCover = ART_COMMUNITY, roomDraftProfile = ART_COMMUNITY, editingRoomId = null;
 
@@ -1334,36 +1235,7 @@
       saveJ(KEYS.notifs, notifications);
     };
 
-    /* Lo-Fi Audio Engine */
-    const lofi = {
-      ctx: null, gain: null, timer: null, on: false, track: 'rhodes', vol: 0.55,
-      setVol(v) { this.vol = v; if (this.ctx && this.gain) this.gain.gain.setTargetAtTime(v * 0.22, this.ctx.currentTime, 0.08); },
-      toggle(id) { if (id && id !== this.track) { this.track = id; this.start(); return true; } if (this.on) { this.stop(); return false; } this.start(); return true; },
-      start() {
-        this.stop();
-        try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) throw new Error('Web Audio unavailable');
-          const ctx = new AC(); this.ctx = ctx;
-          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(this.vol * 0.22, ctx.currentTime + 0.8); g.connect(ctx.destination); this.gain = g;
-          const playTone = (f, off, dur, peak) => { if (!this.ctx) return; const now = ctx.currentTime + off, o = ctx.createOscillator(), ng = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, now); ng.gain.setValueAtTime(0.0001, now); ng.gain.linearRampToValueAtTime(peak, now + 0.08); ng.gain.exponentialRampToValueAtTime(0.0001, now + dur); o.connect(ng); ng.connect(g); o.start(now); o.stop(now + dur + 0.05); };
-          if (this.track === 'rain' || this.track === 'forest') {
-            const buf = ctx.createBuffer(1, 2 * ctx.sampleRate, ctx.sampleRate), d = buf.getChannelData(0); let last = 0; for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 1.8; }
-            const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = this.track === 'rain' ? 420 : 320; src.connect(lp); lp.connect(g); src.start();
-          } else {
-            const chords = [[174.6, 220, 261.6, 329.6], [164.8, 196, 246.9, 293.7], [146.8, 174.6, 220, 261.6], [130.8, 164.8, 196, 246.9]];
-            let step = 0; const tick = () => { const c = chords[step++ % chords.length]; c.forEach((f, i) => playTone(f, i * 0.07, 3.2, 0.14)); };
-            tick(); this.timer = setInterval(tick, 3600);
-          }
-          this.on = true;
-        } catch { this.on = false; toast('Audio playback unavailable in this browser', 'warn'); }
-        applyEnvironment(); renderSidebars();
-      },
-      stop() { clearInterval(this.timer); this.timer = null; if (this.ctx) { try { this.ctx.close(); } catch {} this.ctx = null; } this.on = false; applyEnvironment(); renderSidebars(); }
-    };
-
-    /* =====================================================================
+/* =====================================================================
        4. PACKING, PARSING & SUPABASE SYNC (WITH PROPER ERROR HANDLING)
     ===================================================================== */
     function extractTag(txt, s, e) {
@@ -1424,7 +1296,8 @@
           replies.push({ ...r, parent_id: r.parent_id || pr.val || null, content: pr.rest.trim() });
         }
       });
-      if ((raw.likes || 0) > 0 && reactions.great === 0) reactions.great = raw.likes;
+      const colLikes = Number(raw.likes_count ?? raw.likes ?? 0);
+      if (colLikes > 0 && reactions.great === 0) reactions.great = colLikes;
 
       return {
         isRoom: false,
@@ -1443,7 +1316,7 @@
           created_at: raw.created_at,
           edited_at: raw.edited_at || null,
           postedAsOwner: Boolean(raw.posted_as_owner) || own.val === '1',
-          pinned: pin.val === '1' || pinnedPostIds.has(raw.id),
+          pinned: Boolean(raw.pinned) || pin.val === '1' || pinnedPostIds.has(raw.id),
           allowDownload: typeof raw.allow_download === 'boolean' ? raw.allow_download : dl.val !== '0',
           replies
         }
@@ -1666,7 +1539,7 @@
     }
     function wfEnd(wid) {
       const b = document.getElementById(wid+'-btn');
-      if (b) { b.innerHTML = ic('play','w-4 h-4 ml-0.5'); b.classList.remove('music-glow-pulse'); }
+      if (b) { b.innerHTML = ic('play','w-4 h-4 ml-0.5');  }
       if (activeAudioWid === wid) { activeAudioEl = null; activeAudioWid = null; }
       wfTick(wid);
     }
@@ -1825,12 +1698,7 @@
       renderInlineComposer();
     }
 
-    function isCurfew() {
-      if (prefs.curfewMode === 'on') return true;
-      if (prefs.curfewMode === 'off') return false;
-      const h = new Date().getHours();
-      return h >= 23 || h < 6;
-    }
+    const isCurfew = () => false;
 
     function applyEnvironment() {
       document.documentElement.classList.toggle('light', isLight);
@@ -1838,10 +1706,6 @@
       const tc = document.getElementById('themeColorMeta');
       if (tc) tc.setAttribute('content', isLight ? '#f4f6f9' : '#090b0f');
       try { localStorage.setItem(KEYS.theme, isLight ? 'light' : 'dark'); } catch {}
-      const ov = document.getElementById('circadianOverlay');
-      const mode = (prefs.circadianMode === 'amber' || prefs.circadianMode === 'grayscale') ? prefs.circadianMode : 'off';
-      ov.className = `fixed inset-0 z-[90] pointer-events-none circadian-overlay circadian-${mode}`;
-
       const unread = notifications.filter(n => !n.read).length;
       const mobAuthBtn = currentUser
         ? `<button type="button" data-action="open-account" aria-label="Account" class="w-8 h-8 rounded-full overflow-hidden border border-[var(--accent)] shrink-0 cursor-pointer bg-[var(--accent-soft)] flex items-center justify-center">${getUserAvatar() ? `<img src="${esc(getUserAvatar())}" alt="Account" class="w-full h-full object-cover">` : `<span class="text-xs font-bold text-accent-label">${esc(getUserDisplayName().charAt(0).toUpperCase())}</span>`}</button>`
@@ -1850,11 +1714,7 @@
         ${mobAuthBtn}
         <button type="button" data-action="open-notifs" aria-label="Notifications" class="relative w-9 h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic('bell','w-4 h-4')}${unread?'<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--accent)]"></span>':''}</button>
         <button type="button" data-action="toggle-theme" aria-label="Toggle theme" class="w-9 h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic(isLight?'moon':'sun','w-4 h-4')}</button>
-        <button type="button" data-action="open-studio" aria-label="Open Mindful Studio" class="w-9 h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic('sliders','w-4 h-4')}</button>`;
-      document.getElementById('mobileMusicBar').classList.toggle('hidden', !lofi.on);
-      document.getElementById('mobileMusicName').textContent = LOFI_TRACKS.find(t => t.id === lofi.track)?.name || 'Lo-Fi';
-      document.getElementById('mobileEqMount').innerHTML = eqBarsHtml('h-4');
-      document.getElementById('mobileMusicToggle').innerHTML = ic('pause','w-4 h-4');
+        <button type="button" data-action="open-studio" aria-label="Settings" class="w-9 h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic('sliders','w-4 h-4')}</button>`;
     }
 
     function renderSkeletonCards(count = 3) {
@@ -1994,14 +1854,8 @@
         </div>
 
         <div class="relative pt-3 border-t border-[var(--border-subtle)] space-y-2">
-          ${musicOpen ? `<div class="absolute left-0 right-0 bottom-full mb-2 z-50 rounded-2xl surface-card p-2.5 shadow-2xl space-y-1 border border-[var(--border-hover)]" data-stop-prop="1">
-            <div class="flex items-center justify-between px-2 py-1"><span class="text-xs font-bold uppercase text-accent-label flex items-center gap-1.5">${lofi.on?eqBarsHtml():ic('music','w-3.5 h-3.5')}<span>Lo-Fi Tracks</span></span><button type="button" data-action="lofi-toggle" class="text-xs font-semibold text-accent-label hover:underline cursor-pointer">${lofi.on?'Pause':'Play'}</button></div>
-            ${LOFI_TRACKS.map(tr=>`<button type="button" data-action="lofi-track" data-track-id="${tr.id}" class="w-full text-left px-2.5 py-2 rounded-xl text-[13px] flex items-center justify-between gap-2 cursor-pointer ${lofi.track===tr.id&&lofi.on?'bg-[var(--accent-soft)] text-accent-label font-bold':'hover-surface text-sub'}"><div class="min-w-0"><div class="truncate">${tr.name}</div><div class="text-xs text-dim truncate">${tr.sub}</div></div>${lofi.track===tr.id&&lofi.on?eqBarsHtml('h-3'):''}</button>`).join('')}
-          </div>` : ''}
-          <div class="grid grid-cols-4 gap-1">
-            <button type="button" data-action="open-notifs" aria-label="Notifications" class="relative h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic('bell','w-[18px] h-[18px]')}${unread?'<span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--accent)]"></span>':''}</button>
-            <button type="button" data-action="open-digest" aria-label="3-Hour Digest" class="h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic('clock','w-[18px] h-[18px]')}</button>
-            <button type="button" data-action="toggle-music-menu" aria-label="Lo-Fi Calm Music" class="h-9 rounded-xl ${lofi.on||musicOpen?'nav-item-active':'nav-btn'} flex items-center justify-center cursor-pointer">${lofi.on?eqBarsHtml():ic('volX','w-[18px] h-[18px]')}</button>
+          <div class="grid grid-cols-2 gap-1">
+            <button type="button" data-action="open-notifs" aria-label="Notifications" class="relative h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic('bell','w-[18px] h-[18px]')}${unread?'<span class="absolute top-1.5 right-6 w-2 h-2 rounded-full bg-[var(--accent)]"></span>':''}</button>
             <button type="button" data-action="toggle-theme" aria-label="Toggle theme" class="h-9 rounded-xl nav-btn flex items-center justify-center cursor-pointer">${ic(isLight?'moon':'sun','w-[18px] h-[18px]')}</button>
           </div>
           <button type="button" data-action="open-studio" class="w-full h-[38px] px-3 rounded-xl nav-btn text-[13.5px] font-semibold flex items-center gap-2.5 cursor-pointer">${ic('sliders','w-4 h-4')}<span>Settings</span></button>
@@ -2096,9 +1950,9 @@
 
           ${compState.cwOpen ? `<div class="surface-elevated rounded-xl px-3 py-2 flex items-center gap-2">${ic('shield','w-4 h-4 text-amber-label')}<input id="cwInput" type="text" maxlength="60" value="${esc(compState.cwText)}" placeholder="Content Warning label (e.g. Exam stress)" class="flex-1 bg-transparent text-xs text-main focus:outline-none"><button type="button" data-action="comp-close-cw" class="text-dim hover:text-main cursor-pointer">${ic('x','w-3.5 h-3.5')}</button></div>` : ''}
 
-          ${compState.img ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><img src="${esc(compState.img.preview)}" alt="Selected preview" class="max-h-64 w-full object-contain bg-black/20"><span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-mono-code">${esc(compState.img.meta)}</span><button type="button" data-action="comp-edit-img" class="absolute bottom-2 right-2 h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center gap-1.5 shadow-lg hover:bg-[var(--accent-hover)] cursor-pointer">${ic('sliders','w-3.5 h-3.5')}<span>Edit Photo</span></button><button type="button" data-action="comp-clear-img" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center cursor-pointer">${ic('x','w-4 h-4')}</button></div>` : ''}
+          ${compState.img ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><img src="${esc(compState.img.preview)}" alt="Selected preview" class="max-h-64 w-full object-contain bg-black/20"><span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-mono-code">${esc(compState.img.meta)}</span><button type="button" data-action="comp-clear-img" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center cursor-pointer">${ic('x','w-4 h-4')}</button></div>` : ''}
 
-          ${compState.vid ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><video src="${esc(compState.vid.preview)}" controls playsinline class="max-h-64 w-full bg-black"></video><div class="flex items-center justify-between gap-2 px-3 py-2 text-[11px] text-dim font-mono-code flex-wrap"><span>${esc(compState.vid.meta)}</span><div class="flex items-center gap-2"><button type="button" data-action="comp-edit-vid" class="h-8 px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center gap-1.5 shadow hover:bg-[var(--accent-hover)] cursor-pointer">${ic('sliders','w-3.5 h-3.5')}<span>Edit Video</span></button><button type="button" data-action="comp-clear-vid" class="text-rose-label flex items-center gap-1 px-2 py-1 rounded-lg hover-surface cursor-pointer">${ic('trash','w-3 h-3')} Remove</button></div></div></div>` : ''}
+          ${compState.vid ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><video src="${esc(compState.vid.preview)}" controls playsinline class="max-h-64 w-full bg-black"></video><div class="flex items-center justify-between gap-2 px-3 py-2 text-[11px] text-dim font-mono-code flex-wrap"><span>${esc(compState.vid.meta)}</span><div class="flex items-center gap-2"><button type="button" data-action="comp-clear-vid" class="text-rose-label flex items-center gap-1 px-2 py-1 rounded-lg hover-surface cursor-pointer">${ic('trash','w-3 h-3')} Remove</button></div></div></div>` : ''}
 
           ${compState.recording ? `<div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 flex items-center justify-between text-xs text-rose-label font-semibold"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>Recording voice note… <span id="recSecLbl">${compState.recSec}</span>s / 120s</span><button type="button" data-action="stop-mic" class="px-3 py-1 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">Stop</button></div>` : ''}
 
@@ -2106,22 +1960,26 @@
 
           ${compState.pollMode !== 'none' ? `<div class="surface-elevated rounded-xl p-3 space-y-2"><div class="flex justify-between text-xs font-bold text-accent-label"><span class="flex items-center gap-1.5">${ic(compState.pollMode==='duel'?'swords':'barChart','w-3.5 h-3.5')}${compState.pollMode==='duel'?'This or That Duel':'Anonymous Poll'}</span><button type="button" data-action="comp-clear-poll" class="text-dim cursor-pointer">${ic('x','w-3.5 h-3.5')}</button></div>${compState.pollOpts.map((o,i)=>`<input type="text" maxlength="60" value="${esc(o)}" data-poll-idx="${i}" placeholder="${compState.pollMode==='duel'?(i===0?'Option A (Left)':'Option B (Right)'):'Choice '+(i+1)}" class="w-full rounded-lg surface-card px-3 py-1.5 text-xs text-main focus:outline-none">`).join('')}${compState.pollMode==='poll'&&compState.pollOpts.length<4?`<button type="button" data-action="comp-add-poll-opt" class="text-[11px] font-semibold text-accent-label hover:underline cursor-pointer">+ Add option</button>`:''}</div>` : ''}
 
+          ${compState.showMoreOpts ? `<div class="flex items-center gap-1.5 flex-wrap pt-1">
+            <button type="button" data-action="comp-mode-poll" class="h-9 px-3 rounded-xl surface-elevated hover:text-accent-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('barChart','w-4 h-4')}<span>Poll</span></button>
+            <button type="button" data-action="comp-mode-duel" class="h-9 px-3 rounded-xl surface-elevated hover:text-orange-400 flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('swords','w-4 h-4')}<span>This or That</span></button>
+            <button type="button" data-action="comp-toggle-24h" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.is24h?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-sub'}">24h Only</button>
+            <button type="button" data-action="comp-toggle-cw" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.cwOpen?'border-amber-500/60 bg-amber-500/10 text-amber-label':'border-[var(--border-subtle)] text-sub'}">Warning</button>
+          </div>` : ''}
+
           <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 relative flex-wrap">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <button type="button" data-action="comp-pick-img" title="Photo / GIF" class="h-9 px-2.5 rounded-lg surface-elevated hover:text-emerald-label flex items-center gap-1 text-xs font-semibold text-sub cursor-pointer">${ic('image','w-4 h-4')}</button>
-              <button type="button" data-action="comp-pick-vid" title="Video" class="h-9 px-2.5 rounded-lg surface-elevated hover:text-sky-400 flex items-center gap-1 text-xs font-semibold text-sub cursor-pointer">${ic('film','w-4 h-4')}</button>
-              <button type="button" data-action="start-mic" title="Record masked voice" class="h-9 px-2.5 rounded-lg surface-elevated hover:text-rose-label flex items-center gap-1 text-xs font-semibold text-sub cursor-pointer">${ic('mic','w-4 h-4')}</button>
-              <button type="button" data-action="comp-mode-poll" title="Poll" class="h-9 px-2.5 rounded-lg surface-elevated hover:text-accent-label flex items-center gap-1 text-xs font-semibold text-sub cursor-pointer">${ic('barChart','w-4 h-4')}</button>
-              <button type="button" data-action="comp-mode-duel" title="Duel" class="h-9 px-2.5 rounded-lg surface-elevated hover:text-orange-400 flex items-center gap-1 text-xs font-semibold text-sub cursor-pointer">${ic('swords','w-4 h-4')}</button>
-              <button type="button" data-action="toggle-emoji-pop" aria-label="Emoji picker" class="h-9 px-2 rounded-lg border border-[var(--border-subtle)] hover-surface flex items-center cursor-pointer">${flatEmojiSvg('happy', 19)}</button>
-              <button type="button" data-action="comp-toggle-24h" class="px-2 h-9 rounded-lg text-xs font-semibold border cursor-pointer ${compState.is24h?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-dim'}">24h</button>
-              <button type="button" data-action="comp-toggle-cw" class="px-2 h-9 rounded-lg text-xs font-semibold border cursor-pointer ${compState.cwOpen?'border-amber-500/60 bg-amber-500/10 text-amber-label':'border-[var(--border-subtle)] text-dim'}">CW</button>
+              <button type="button" data-action="comp-pick-img" class="h-10 px-3 rounded-xl surface-elevated hover:text-emerald-label flex items-center gap-1.5 text-xs font-bold text-sub cursor-pointer">${ic('image','w-4 h-4')}<span class="hidden sm:inline">Photo</span></button>
+              <button type="button" data-action="comp-pick-vid" class="h-10 px-3 rounded-xl surface-elevated hover:text-sky-400 flex items-center gap-1.5 text-xs font-bold text-sub cursor-pointer">${ic('film','w-4 h-4')}<span class="hidden sm:inline">Video</span></button>
+              <button type="button" data-action="start-mic" class="h-10 px-3 rounded-xl surface-elevated hover:text-rose-label flex items-center gap-1.5 text-xs font-bold text-sub cursor-pointer">${ic('mic','w-4 h-4')}<span class="hidden sm:inline">Voice</span></button>
+              <button type="button" data-action="toggle-emoji-pop" aria-label="Emoji" class="h-10 px-2.5 rounded-xl border border-[var(--border-subtle)] hover-surface flex items-center cursor-pointer">${flatEmojiSvg('happy', 19)}</button>
+              <button type="button" data-action="comp-toggle-more" class="h-10 px-2.5 rounded-xl border text-xs font-bold cursor-pointer ${compState.showMoreOpts?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-dim hover:text-main'}">${compState.showMoreOpts?'Less':'+ More'}</button>
               <div id="compEmojiPop" data-stop-prop="1" class="hidden absolute left-0 bottom-12 z-40 w-[300px] max-w-[calc(100vw-3rem)] rounded-2xl surface-card p-3 shadow-2xl space-y-2">
-                <div class="flex justify-between px-1 text-xs font-bold text-dim"><span>Minds Emoji Pack</span><button type="button" data-action="close-emoji-pop" class="hover:text-main cursor-pointer">Close</button></div>
+                <div class="flex justify-between px-1 text-xs font-bold text-dim"><span>Emoji</span><button type="button" data-action="close-emoji-pop" class="hover:text-main cursor-pointer">Close</button></div>
                 <div class="grid grid-cols-7 gap-1">${EMOJI_LIST.map(e=>`<button type="button" title="${e.label}" data-action="insert-emoji" data-emoji-id="${e.id}" class="h-9 rounded-xl hover-surface flex items-center justify-center hover:scale-110 transition cursor-pointer">${flatEmojiSvg(e.id, 24)}</button>`).join('')}</div>
               </div>
             </div>
-            <button type="button" id="compSubmitBtn" data-action="submit-post" data-target-room="${esc(targetRoomId)}" ${isSubmitting?'disabled':''} class="px-4 h-9 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-[13px] font-bold flex items-center gap-1.5 hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${ic('send','w-3.5 h-3.5')}<span>${isSubmitting?'Posting...':esc(t.postBtn)}</span></button>
+            <button type="button" id="compSubmitBtn" data-action="submit-post" data-target-room="${esc(targetRoomId)}" ${isSubmitting?'disabled':''} class="px-5 h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-sm font-extrabold flex items-center gap-1.5 hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${ic('send','w-4 h-4')}<span>${isSubmitting?'Posting...':esc(t.postBtn)}</span></button>
           </div>
           <input id="fImg" type="file" accept="image/*" class="hidden" />
           <input id="fVid" type="file" accept="video/*" class="hidden" />
@@ -2171,18 +2029,32 @@
     }
 
     /* Nested Threaded Replies Renderer */
+    const ANON_ADJ = ['Calm','Night','Quiet','Silver','Soft','Bright','Warm','Cloud','Echo','Misty','Wild','Clear'];
+    const ANON_NOUN = ['Fox','Owl','Wave','Leaf','Star','Deer','Kite','Rain','Moon','Pine','Bird','Wind'];
+    const ANON_COLORS = ['#fde047','#6ee7b7','#7dd3fc','#fda4af','#c4b5fd','#fdba74'];
+    function getAnonAlias(postId, replyId) {
+      if (myReplyIds.has(replyId)) return { name: 'You', color: 'var(--accent-label)', initials: 'Y' };
+      const s = String(postId) + ':' + String(replyId);
+      let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+      const a = ANON_ADJ[h % ANON_ADJ.length];
+      const n = ANON_NOUN[Math.floor(h / 7) % ANON_NOUN.length];
+      const color = ANON_COLORS[h % ANON_COLORS.length];
+      return { name: a + n, color, initials: a[0] + n[0] };
+    }
+
     function renderReplyTree(post, parentId = null, depth = 0) {
       const children = post.replies.filter(r => (r.parent_id || null) === parentId);
       if (!children.length) return '';
       return children.map(rp => {
         const subHtml = depth < 3 ? renderReplyTree(post, rp.id, depth + 1) : '';
+        const alias = getAnonAlias(post.id, rp.id);
         return `
           <div class="space-y-1.5">
             <div class="surface-elevated rounded-xl p-3 text-xs space-y-1.5">
               <div class="flex justify-between items-center gap-2">
                 <div class="flex items-center gap-2">
-                  ${mindsAvatarHtml('sm')}
-                  <strong class="text-main">Minds</strong>
+                  <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-extrabold text-[#090b0f] shrink-0" style="background:${alias.color}">${esc(alias.initials)}</span>
+                  <strong class="text-main">${esc(alias.name)}</strong>
                   <span class="text-dim font-mono-code">${timeAgo(rp.created_at)}</span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -2622,12 +2494,12 @@
           : 'Quiet in here right now';
         const emptySub = nav === 'profile'
           ? (profileTab === 'posts' ? 'Tap + Upload to share your first anonymous thought in Minds.' : profileTab === 'great' ? 'Tap the Bulb (Great) button on posts you appreciate.' : 'Tap the bookmark icon on any post to keep it here.')
-          : 'Be the first to start a conversation in Minds or browse a Room.';
+          : 'Tap the yellow button below to share something.';
         feed.innerHTML = `<div class="surface-card rounded-2xl p-8 text-center space-y-3">
           <div class="flex justify-center">${mindsAvatarHtml('lg')}</div>
           <h3 class="text-base font-extrabold text-main">${emptyTitle}</h3>
           <p class="text-sm text-dim">${emptySub}</p>
-          <button type="button" data-action="open-upload" class="h-9 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold cursor-pointer">+ Create Post</button>
+          <button type="button" data-action="open-upload" class="h-11 px-6 rounded-2xl bg-[var(--accent)] text-[var(--accent-text)] text-sm font-extrabold cursor-pointer">+ New Post</button>
         </div>`;
         return;
       }
@@ -2810,8 +2682,7 @@
       compState.vid = { blob: f, preview: URL.createObjectURL(f), ext: (f.name.split('.').pop()||'mp4').toLowerCase(), meta: `${(f.size/1048576).toFixed(1)} MB` };
       compState.img = null;
       refreshActiveComposer();
-      // Auto-open the simple Video Editor so users can edit right away
-      setTimeout(() => { if (compState.vid) openVideoEditor(compState.vid); }, 80);
+
     }
     async function startMic() {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -3367,35 +3238,21 @@
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Language</div><div class="grid grid-cols-3 gap-2">
           ${[['en','English'],['singlish','Singlish'],['si','සිංහල']].map(([c,l])=>`<button type="button" data-action="set-lang-studio" data-lang="${c}" class="h-9 rounded-xl text-xs font-bold border cursor-pointer ${prefs.lang===c?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">${l}</button>`).join('')}
         </div></div>
-        <div class="space-y-2"><div class="text-xs font-bold text-sub">Display Filter</div><div class="grid grid-cols-3 gap-2">
-          ${[['off','Color'],['amber','Warm Amber'],['grayscale','B&W']].map(([m,l])=>`<button type="button" data-action="set-circadian" data-mode="${m}" class="h-9 rounded-xl text-xs font-semibold border cursor-pointer ${prefs.circadianMode===m?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">${l}</button>`).join('')}
+        <div class="space-y-2"><div class="text-xs font-bold text-sub">How Home Scrolls</div><div class="grid grid-cols-2 gap-2">
+          <button type="button" data-action="set-feed-mode" data-mode="snap" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode!=='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">One by One</button>
+          <button type="button" data-action="set-feed-mode" data-mode="scroll" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode==='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Scroll List</button>
         </div></div>
-        <div class="space-y-2"><div class="text-xs font-bold text-sub">Home Feed Layout</div><div class="grid grid-cols-2 gap-2">
-          <button type="button" data-action="set-feed-mode" data-mode="snap" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode!=='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Snap Feed (Swipe)</button>
-          <button type="button" data-action="set-feed-mode" data-mode="scroll" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode==='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Classic Scroll</button>
-        </div></div>
-        <div class="space-y-2"><div class="text-xs font-bold text-sub">Data Saver</div>
+        <div class="space-y-2"><div class="text-xs font-bold text-sub">Save Mobile Data</div>
           <button type="button" data-action="toggle-data-saver" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${prefs.dataSaver?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
-            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'Data Saver ON (tap to load media)':'Data Saver OFF (normal loading)'}</span>
+            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'ON — Tap to load photos & videos':'OFF — Load automatically'}</span>
           </button>
         </div>
-        ${deferredInstallPrompt ? `<div class="space-y-2"><div class="text-xs font-bold text-sub">App</div>
-          <button type="button" data-action="install-pwa" class="w-full h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer">${ic('dl','w-4 h-4')}<span>Install Minds App</span></button>
-        </div>` : ''}
-        <div class="space-y-2"><div class="text-xs font-bold text-sub">Video Sound Default</div>
+        <div class="space-y-2"><div class="text-xs font-bold text-sub">Video Sound</div>
           <button type="button" data-action="toggle-video-mute-studio" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${!videosMuted?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
-            ${ic(videosMuted?'volX':'volOn','w-4 h-4')}<span>${videosMuted?'Muted on scroll (tap to turn sound ON)':'Sound ON for scrolled videos'}</span>
+            ${ic(videosMuted?'volX':'volOn','w-4 h-4')}<span>${videosMuted?'Muted by default':'Sound ON'}</span>
           </button>
         </div>
-        <div class="surface-elevated rounded-xl p-3.5 space-y-2.5">
-          <div class="flex justify-between items-center"><span class="text-sm font-bold text-main flex items-center gap-2">${lofi.on?eqBarsHtml():ic('music','w-4 h-4 text-accent-label')}<span>Lo-Fi Calm Music</span></span><button type="button" data-action="lofi-toggle-studio" class="px-3.5 h-9 rounded-xl text-xs font-bold cursor-pointer ${lofi.on?'bg-[var(--accent)] text-[var(--accent-text)]':'surface-card text-sub'}">${lofi.on?'Pause':'Play'}</button></div>
-        </div>`);
-    }
-
-    function openDigest() {
-      const cut = Date.now() - 10800000, act = getActivePosts(), np = act.filter(p => new Date(p.created_at).getTime() >= cut).length;
-      const nr = act.reduce((a, p) => a + p.replies.filter(r => new Date(r.created_at).getTime() >= cut).length, 0);
-      showModal('3-Hour Digest', 'Activity from the last 3 hours.', `<div class="grid grid-cols-2 gap-2.5 text-center"><div class="surface-elevated rounded-xl py-3"><div class="text-xl font-extrabold text-accent-label">${np}</div><div class="text-xs text-dim">New Posts</div></div><div class="surface-elevated rounded-xl py-3"><div class="text-xl font-extrabold text-main">${nr}</div><div class="text-xs text-dim">Comments</div></div></div>`);
+        ${deferredInstallPrompt ? `<div class="space-y-2"><button type="button" data-action="install-pwa" class="w-full h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer">${ic('dl','w-4 h-4')}<span>Install Minds App</span></button></div>` : ''}`);
     }
 
     function openNotifs() {
@@ -3461,7 +3318,6 @@
       if (!actEl) {
         if (!e.target.closest('[data-stop-prop]')) {
           document.querySelectorAll('#compEmojiPop').forEach(el => el.classList.add('hidden'));
-          if (musicOpen) { musicOpen = false; renderSidebars(); }
           if (openPostMenuId) { openPostMenuId = null; renderMain(); }
         }
         return;
@@ -3489,7 +3345,6 @@
         case 'set-filter': activeFilter = actEl.dataset.filter; visibleLimit = 15; if (nav === 'rooms' && !activeRoomId) nav = 'home'; renderMain(); break;
         case 'set-theme': isLight = actEl.dataset.light === '1'; applyEnvironment(); renderSidebars(); openStudio(); break;
         case 'toggle-theme': isLight = !isLight; applyEnvironment(); renderSidebars(); break;
-        case 'set-circadian': prefs.circadianMode = actEl.dataset.mode; saveJ(KEYS.prefs, prefs); applyEnvironment(); openStudio(); break;
         case 'set-feed-mode': prefs.feedMode = actEl.dataset.mode; saveJ(KEYS.prefs, prefs); renderAll(); openStudio(); break;
         case 'open-auth': openAuthModal('interact with posts and rooms'); break;
         case 'google-sign-in': signInWithGoogle(); break;
@@ -3509,7 +3364,6 @@
           break;
         case 'open-upload': openUploadModal(); break;
         case 'open-studio': openStudio(); break;
-        case 'open-digest': openDigest(); break;
         case 'open-notifs': openNotifs(); break;
         case 'open-create-room': openCreateRoom(); break;
         case 'open-recover-room': openRecoverRoom(actEl.dataset.roomName || ''); break;
@@ -3518,10 +3372,6 @@
         case 'select-pm-thread': selectedPmThread = actEl.dataset.threadId || ''; openPrivateChat(rid); break;
         case 'lock-room': unlockedRoomIds.delete(rid); saveJ(KEYS.unlocked, [...unlockedRoomIds]); renderAll(); toast('Room locked'); break;
         case 'close-modal': closeModal(); break;
-        case 'toggle-music-menu': e.stopPropagation(); musicOpen = !musicOpen; renderSidebars(); break;
-        case 'lofi-toggle': lofi.toggle(); break;
-        case 'lofi-toggle-studio': lofi.toggle(); openStudio(); break;
-        case 'lofi-track': lofi.toggle(actEl.dataset.trackId); break;
         case 'toggle-follow': {
           if (!requireAuth('follow rooms')) break;
           const nowFol = !followedRoomIds.has(rid);
@@ -3738,14 +3588,13 @@
           break;
         }
         case 'comp-clear-img': revokeUrl(compState.img?.preview); compState.img = null; refreshActiveComposer(); break;
-        case 'comp-edit-vid': if (compState.vid) openVideoEditor(compState.vid); break;
-        case 'comp-edit-img': if (compState.img) openPhotoEditor(compState.img); break;
         case 'comp-clear-vid': revokeUrl(compState.vid?.preview); compState.vid = null; refreshActiveComposer(); break;
         case 'comp-clear-aud': revokeUrl(compState.aud?.preview); compState.aud = null; compState.rawAud = null; refreshActiveComposer(); break;
         case 'comp-mode-poll': compState.pollMode = 'poll'; compState.pollOpts = ['', '']; refreshActiveComposer(); break;
         case 'comp-mode-duel': compState.pollMode = 'duel'; compState.pollOpts = ['', '']; refreshActiveComposer(); break;
         case 'comp-clear-poll': compState.pollMode = 'none'; compState.pollOpts = ['', '']; refreshActiveComposer(); break;
         case 'comp-add-poll-opt': compState.pollOpts.push(''); refreshActiveComposer(); break;
+        case 'comp-toggle-more': compState.showMoreOpts = !compState.showMoreOpts; refreshActiveComposer(); break;
         case 'comp-toggle-24h': compState.is24h = !compState.is24h; refreshActiveComposer(); break;
         case 'comp-toggle-cw': compState.cwOpen = !compState.cwOpen; if (!compState.cwOpen) compState.cwText = ''; refreshActiveComposer(); break;
         case 'comp-close-cw': compState.cwOpen = false; compState.cwText = ''; refreshActiveComposer(); break;
@@ -3791,7 +3640,7 @@
           if (a.paused) {
             if (activeAudioEl && activeAudioEl !== a) { activeAudioEl.pause(); if (activeAudioWid) wfEnd(activeAudioWid); }
             activeAudioEl = a; activeAudioWid = wid;
-            a.play().then(() => { b.innerHTML = ic('pause','w-4 h-4'); b.classList.add('music-glow-pulse'); }).catch(() => wfEnd(wid));
+            a.play().then(() => { b.innerHTML = ic('pause','w-4 h-4');  }).catch(() => wfEnd(wid));
           } else { a.pause(); wfEnd(wid); }
           break;
         }
@@ -3868,17 +3717,46 @@
     document.getElementById('lightboxClose').onclick = closeLightbox;
     document.getElementById('lightboxRoot').onclick = (e) => { if (e.target.id === 'lightboxRoot') closeLightbox(); };
 
-    // Search (debounced for smooth mobile typing)
+    // Server-Side Search (debounced Supabase ilike + local fallback)
     let searchDebounceTimer = null;
+    let searchRemoteInFlight = false;
+    async function runServerSearch(q) {
+      const term = (q || '').trim();
+      if (!sb || !term || term.length < 2 || searchRemoteInFlight) return;
+      searchRemoteInFlight = true;
+      try {
+        const { data: pRows, error } = await sb.from('posts')
+          .select('*')
+          .ilike('content', `%${term}%`)
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (!error && Array.isArray(pRows) && pRows.length) {
+          const existingIds = new Set(posts.map(p => p.id));
+          let added = false;
+          pRows.forEach(row => {
+            const res = parseRaw(row, []);
+            if (!res.isRoom && !existingIds.has(res.post.id)) {
+              posts.push(res.post);
+              added = true;
+            }
+          });
+          if (added && searchQuery.trim() === term) renderMain();
+        }
+      } catch {}
+      finally { searchRemoteInFlight = false; }
+    }
     document.getElementById('searchInput').oninput = (e) => {
       searchQuery = e.target.value;
       document.getElementById('clearSearchBtn').classList.toggle('hidden', !searchQuery);
       clearTimeout(searchDebounceTimer);
-      searchDebounceTimer = setTimeout(() => { visibleLimit = 15; renderMain(); }, 180);
+      searchDebounceTimer = setTimeout(() => {
+        visibleLimit = PAGE_SIZE;
+        renderMain();
+        if (searchQuery.trim().length >= 2) runServerSearch(searchQuery);
+      }, 240);
     };
     document.getElementById('clearSearchBtn').onclick = () => { resetSearchBox(); renderMain(); };
     document.getElementById('mobileBrandBtn').onclick = () => goNav('home');
-    document.getElementById('mobileMusicToggle').onclick = () => lofi.toggle();
 
     // Keyboard shortcuts (Escape + Arrow navigation on Snap Feed)
     document.addEventListener('keydown', (e) => {
@@ -3892,10 +3770,6 @@
         }
       }
       if (e.key === 'Escape') {
-        const veOv = document.getElementById('meVideoEditorOverlay');
-        if (veOv) { veOv.querySelector('#veCancelBtn')?.click(); return; }
-        const peOv = document.getElementById('mePhotoEditorOverlay');
-        if (peOv) { peOv.querySelector('#peCancelBtn')?.click(); return; }
         if (openReplies.size > 0) {
           const lastPid = [...openReplies].pop();
           openReplies.delete(lastPid);
@@ -3907,7 +3781,6 @@
         const md = document.getElementById('modalRoot');
         if (md && !md.classList.contains('hidden')) { closeModal(); return; }
         document.querySelectorAll('#compEmojiPop').forEach(el => el.classList.add('hidden'));
-        if (musicOpen) { musicOpen = false; renderSidebars(); }
       }
     });
 
@@ -3928,33 +3801,66 @@
       splashTimer = setTimeout(hideSplash, 1200);
     }
 
-    // Streak tracker (throttled: saves every 30s only when visible)
-    let tickCount = 0;
-    setInterval(() => {
-      if (!document.hidden) {
-        streak.todaySeconds += 10;
-        tickCount++;
-        if (tickCount % 3 === 0) saveJ(KEYS.streak, streak);
-        updateStreakDom();
-      }
-    }, 10000);
-
-    // Realtime subscription (throttled so views/votes don't spam refetch)
-    let rtTimer = null;
-    const scheduleFetch = (payload) => {
-      if (Date.now() < ignoreRealtimeUntil) return;
-      // Ignore realtime reaction/vote echoes so videos and feed don't reload
-      const rc = payload?.new?.content || '';
-      if (rc.startsWith(TAGS.RX_S) || rc.startsWith(TAGS.V_S) || rc.startsWith(TAGS.RPT_S)) return;
-      clearTimeout(rtTimer);
-      rtTimer = setTimeout(() => fetchAll(), 1200);
-    };
+// Incremental Realtime Updates (patches memory directly — zero refetch storms!)
     if (sb) {
       sb.channel('minds-live')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, scheduleFetch)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'posts' }, scheduleFetch)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'replies' }, scheduleFetch)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'replies' }, scheduleFetch)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, (payload) => {
+          if (Date.now() < ignoreRealtimeUntil) return;
+          const row = payload?.new;
+          if (!row || posts.some(p => p.id === row.id)) return;
+          const res = parseRaw(row, []);
+          if (res.isRoom) {
+            if (res.room.deleted) customRooms = customRooms.filter(r => r.id !== res.room.id);
+            else if (!customRooms.some(r => r.id === res.room.id)) customRooms.push(res.room);
+            saveJ(KEYS.rooms, customRooms);
+            renderSidebars();
+            return;
+          }
+          posts.unshift(res.post);
+          renderMain();
+        })
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'posts' }, (payload) => {
+          const oldId = payload?.old?.id;
+          if (!oldId) return;
+          const before = posts.length;
+          posts = posts.filter(p => p.id !== oldId);
+          if (posts.length !== before) renderMain();
+        })
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'replies' }, (payload) => {
+          if (Date.now() < ignoreRealtimeUntil) return;
+          const r = payload?.new;
+          if (!r || !r.post_id) return;
+          const p = posts.find(x => x.id === r.post_id);
+          if (!p) return;
+          const rc = r.content || '';
+          if (rc.startsWith(TAGS.RPT_S)) return;
+          if (rc.startsWith(TAGS.RX_S)) {
+            if (!p.reactions) p.reactions = { great: 0 };
+            p.reactions.great = (p.reactions.great || 0) + 1;
+            updateGreatButtonDom(p.id);
+            return;
+          }
+          if (rc.startsWith(TAGS.V_S) && p.pollVotes) {
+            const idx = parseInt(rc.slice(TAGS.V_S.length, -TAGS.V_E.length), 10);
+            if (!isNaN(idx) && p.pollVotes[idx] !== undefined) p.pollVotes[idx]++;
+            return;
+          }
+          if (p.replies.some(x => x.id === r.id)) return;
+          const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
+          p.replies.push({ ...r, parent_id: r.parent_id || pr.val || null, content: pr.rest.trim() });
+          updatePostCommentsDom(p.id, false);
+        })
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'replies' }, (payload) => {
+          const oldId = payload?.old?.id;
+          if (!oldId) return;
+          posts.forEach(p => {
+            const idx = p.replies.findIndex(x => x.id === oldId);
+            if (idx >= 0) {
+              p.replies.splice(idx, 1);
+              updatePostCommentsDom(p.id, false);
+            }
+          });
+        })
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages' }, (payload) => {
           const m = payload?.new;
           if (!m || privateChats.some(x => x.id === m.id)) return;
@@ -3979,714 +3885,7 @@
       else scheduleSyncActiveVideo(150);
     });
 
-    /* =====================================================================
-       9. OFFICIAL SIMPLE MEDIA EDITOR (CLEAN, ZERO EMOJIS, EASY TO USE)
-    ===================================================================== */
-    const ME_FILTERS = [
-      { id: 'normal',  label: 'Normal',  swatch: 'linear-gradient(135deg,#334155,#64748b)', b: 100, c: 100, s: 100, sep: 0,  gs: 0,   bl: 0 },
-      { id: 'vivid',   label: 'Bright',  swatch: 'linear-gradient(135deg,#f59e0b,#38bdf8)', b: 112, c: 118, s: 145, sep: 0,  gs: 0,   bl: 0 },
-      { id: 'warm',    label: 'Warm',    swatch: 'linear-gradient(135deg,#b45309,#fbbf24)', b: 106, c: 106, s: 120, sep: 26, gs: 0,   bl: 0 },
-      { id: 'cool',    label: 'Cool',    swatch: 'linear-gradient(135deg,#1d4ed8,#22d3ee)', b: 102, c: 110, s: 90,  sep: 0,  gs: 0,   bl: 0 },
-      { id: 'vintage', label: 'Vintage', swatch: 'linear-gradient(135deg,#78350f,#d6d3d1)', b: 105, c: 90,  s: 78,  sep: 44, gs: 12,  bl: 0 },
-      { id: 'cinema',  label: 'Cinema',  swatch: 'linear-gradient(135deg,#0f172a,#eab308)', b: 96,  c: 132, s: 112, sep: 8,  gs: 0,   bl: 0 },
-      { id: 'bw',      label: 'B & W',   swatch: 'linear-gradient(135deg,#09090b,#e4e4e7)', b: 104, c: 122, s: 0,   sep: 0,  gs: 100, bl: 0 },
-      { id: 'soft',    label: 'Soft',    swatch: 'linear-gradient(135deg,#475569,#cbd5e1)', b: 110, c: 92,  s: 96,  sep: 8,  gs: 0,   bl: 1 }
-    ];
-    const ME_TEXT_COLORS = ['#ffffff', '#fad000', '#090b0f', '#fb7185', '#38bdf8', '#4ade80'];
-
-    function openVideoEditor(vidObj) {
-      if (!vidObj || !vidObj.preview) return;
-      const wasComposerOpen = isModalOpen();
-
-      const overlay = document.createElement('div');
-      overlay.id = 'meVideoEditorOverlay';
-      overlay.className = 'me-editor-shell fixed inset-0 z-[95] bg-[#090b0f] flex flex-col';
-      overlay.innerHTML = `
-        <!-- Official Top Bar -->
-        <div class="shrink-0 h-14 sm:h-16 px-3 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md flex items-center justify-between gap-2">
-          <button type="button" id="veCancelBtn" class="h-10 px-3.5 rounded-xl surface-elevated hover:border-[var(--border-hover)] text-xs sm:text-sm font-semibold text-sub hover:text-main flex items-center gap-1.5 cursor-pointer transition">
-            ${ic('arrowLeft', 'w-4 h-4')}<span>Back</span>
-          </button>
-          <div class="text-sm sm:text-[15px] font-bold tracking-tight text-main flex items-center gap-2">
-            ${ic('film', 'w-4 h-4 text-accent-label')}<span>Video Editor</span>
-          </div>
-          <button type="button" id="veSaveBtn" class="h-10 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-lg cursor-pointer transition">
-            ${ic('check', 'w-4 h-4')}<span>Done</span>
-          </button>
-        </div>
-
-        <!-- Clean Video Preview Stage -->
-        <div class="flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-5 bg-[#05070b] relative overflow-hidden">
-          <video id="veSourceVid" src="${esc(vidObj.preview)}" playsinline webkit-playsinline preload="auto" muted class="hidden"></video>
-          <canvas id="veCanvas" class="max-w-full max-h-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black"></canvas>
-
-          <!-- Minimal Floating Transport Controls -->
-          <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/15">
-            <button type="button" id="vePlayBtn" aria-label="Play or pause" class="w-9 h-9 rounded-full bg-[var(--accent)] text-[var(--accent-text)] flex items-center justify-center cursor-pointer transition">${ic('pause','w-4 h-4')}</button>
-            <span id="veTimeLbl" class="font-mono-code text-xs font-semibold text-white min-w-[78px] text-center tabular-nums">0:00 / 0:00</span>
-            <button type="button" id="veMuteBtn" aria-label="Toggle sound" title="Sound" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition">${ic('volOn','w-4 h-4')}</button>
-            <button type="button" id="veSnapBtn" aria-label="Save frame as photo" title="Snapshot" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition">${ic('image','w-4 h-4')}</button>
-          </div>
-
-          <!-- Official Export Progress Overlay -->
-          <div id="veExportOverlay" class="hidden absolute inset-0 bg-black/88 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-4 p-6 text-center">
-            <div class="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)] flex items-center justify-center text-accent-label">${ic('film','w-6 h-6')}</div>
-            <div class="space-y-1">
-              <div class="text-base font-bold text-white tracking-tight">Saving video</div>
-              <div id="veExportPct" class="text-xs text-[var(--accent)] font-mono-code font-bold tabular-nums">0%</div>
-            </div>
-            <div class="w-64 max-w-full h-2 bg-white/15 rounded-full overflow-hidden">
-              <div id="veExportBar" class="h-full bg-[var(--accent)] transition-all duration-150" style="width:0%"></div>
-            </div>
-            <button type="button" id="veAbortExportBtn" class="mt-1 h-9 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer transition">Cancel</button>
-          </div>
-        </div>
-
-        <!-- Clean Official Bottom Toolbar -->
-        <div class="me-editor-bottom shrink-0 bg-[var(--bg-surface)]/98 backdrop-blur-md border-t border-[var(--border-subtle)] px-3.5 pt-2.5 sm:px-5 sm:pt-3.5 space-y-3.5 max-h-[46dvh] overflow-y-auto custom-scroll">
-          <div class="w-10 h-1 rounded-full bg-white/15 mx-auto sm:hidden"></div>
-          <!-- 4 Clean Tabs -->
-          <div class="grid grid-cols-4 gap-2 max-w-xl mx-auto">
-            <button type="button" data-ve-tab="trim" class="me-tab-btn active h-11 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">${ic('clock','w-4 h-4')}<span>Cut</span></button>
-            <button type="button" data-ve-tab="filter" class="me-tab-btn h-11 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">${ic('sparkles','w-4 h-4')}<span>Look</span></button>
-            <button type="button" data-ve-tab="text" class="me-tab-btn h-11 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">${ic('pencil','w-4 h-4')}<span>Text</span></button>
-            <button type="button" data-ve-tab="more" class="me-tab-btn h-11 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">${ic('sliders','w-4 h-4')}<span>Speed</span></button>
-          </div>
-
-          <div class="max-w-xl mx-auto">
-            <!-- TAB 1: CUT -->
-            <div id="vePanel-trim" class="space-y-3">
-              <div class="relative h-9 rounded-xl bg-[var(--bg-app)] border border-[var(--border-subtle)] overflow-hidden">
-                <div id="veTrimRangeBar" class="absolute inset-y-0 bg-[var(--accent-soft)] border-x-2 border-[var(--accent)]"></div>
-                <div id="vePlayheadBar" class="absolute inset-y-0 w-0.5 bg-white"></div>
-                <div class="relative z-10 h-full px-3 flex items-center justify-center text-xs font-mono-code font-bold text-accent-label pointer-events-none tabular-nums">
-                  <span id="veTrimLblDur">Length: 0.0s</span>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-1.5">
-                  <div class="flex justify-between text-xs font-semibold"><span class="text-main">Start</span><span id="veTrimLblStart" class="font-mono-code text-accent-label tabular-nums">0.0s</span></div>
-                  <input id="veStartInput" type="range" min="0" max="10" step="0.1" value="0" class="me-slider" />
-                </div>
-                <div class="space-y-1.5">
-                  <div class="flex justify-between text-xs font-semibold"><span class="text-main">End</span><span id="veTrimLblEnd" class="font-mono-code text-accent-label tabular-nums">10.0s</span></div>
-                  <input id="veEndInput" type="range" min="0" max="10" step="0.1" value="10" class="me-slider" />
-                </div>
-              </div>
-              <div id="veSizeNote" class="text-[11px] font-mono-code text-dim text-center"></div>
-            </div>
-
-            <!-- TAB 2: LOOK -->
-            <div id="vePanel-filter" class="hidden space-y-3">
-              <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="veFilterChips">
-                ${ME_FILTERS.map((f, i) => `<button type="button" data-ve-filter="${f.id}" class="me-chip ${i===0?'active':''} shrink-0 h-14 min-w-[70px] px-2.5 rounded-xl border border-[var(--border-subtle)] surface-elevated flex flex-col items-center justify-center gap-1.5 cursor-pointer transition"><span class="w-6 h-6 rounded-full border border-white/20 shadow-inner" style="background:${f.swatch}"></span><span class="text-[11px] font-semibold tracking-tight">${esc(f.label)}</span></button>`).join('')}
-              </div>
-              <div class="flex items-center gap-3">
-                <div class="flex-1">
-                  <div class="flex justify-between text-xs font-semibold mb-1"><span class="text-main">Brightness</span><span id="veValB" class="font-mono-code text-dim tabular-nums">100%</span></div>
-                  <input id="veB" type="range" min="40" max="180" value="100" class="me-slider" />
-                </div>
-                <button type="button" id="veMoreColorBtn" class="shrink-0 h-9 px-3 rounded-xl border border-[var(--border-subtle)] surface-elevated text-[11px] font-semibold text-sub hover:text-main cursor-pointer transition">More</button>
-              </div>
-              <div id="veProColorBox" class="hidden grid grid-cols-3 gap-3 text-[11px] pt-2 border-t border-[var(--border-subtle)]">
-                <div><div class="flex justify-between mb-1"><span class="font-semibold text-sub">Contrast</span><span id="veValC" class="font-mono-code text-dim tabular-nums">100%</span></div><input id="veC" type="range" min="40" max="180" value="100" class="me-slider" /></div>
-                <div><div class="flex justify-between mb-1"><span class="font-semibold text-sub">Color</span><span id="veValS" class="font-mono-code text-dim tabular-nums">100%</span></div><input id="veS" type="range" min="0" max="220" value="100" class="me-slider" /></div>
-                <div><div class="flex justify-between mb-1"><span class="font-semibold text-sub">Blur</span><span id="veValBl" class="font-mono-code text-dim tabular-nums">0</span></div><input id="veBl" type="range" min="0" max="8" step="0.5" value="0" class="me-slider" /></div>
-              </div>
-            </div>
-
-            <!-- TAB 3: TEXT (CLEAN, NO EMOJIS) -->
-            <div id="vePanel-text" class="hidden space-y-3">
-              <div class="flex gap-2">
-                <input id="veTextInput" type="text" maxlength="60" placeholder="Add text on video..." class="flex-1 h-10 rounded-xl surface-elevated px-3.5 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
-                <button type="button" id="veClearTextBtn" class="h-10 px-3.5 rounded-xl surface-elevated text-xs font-semibold text-sub hover:text-main cursor-pointer transition">Clear</button>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2" id="veColorDots">
-                  ${ME_TEXT_COLORS.map((col, idx) => `<button type="button" data-ve-color="${col}" aria-label="Text color ${col}" class="w-7 h-7 rounded-full border-2 ${idx===0?'border-[var(--accent)] scale-110':'border-white/25'} cursor-pointer transition" style="background:${col}"></button>`).join('')}
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" data-ve-pos="top" class="me-chip h-8 px-3 rounded-lg border border-[var(--border-subtle)] surface-elevated text-xs font-semibold cursor-pointer transition">Top</button>
-                  <button type="button" data-ve-pos="mid" class="me-chip h-8 px-3 rounded-lg border border-[var(--border-subtle)] surface-elevated text-xs font-semibold cursor-pointer transition">Middle</button>
-                  <button type="button" data-ve-pos="bot" class="me-chip active h-8 px-3 rounded-lg border border-[var(--border-subtle)] surface-elevated text-xs font-semibold cursor-pointer transition">Bottom</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- TAB 4: SPEED, ROTATE & FRAME -->
-            <div id="vePanel-more" class="hidden space-y-3">
-              <div class="grid grid-cols-4 gap-1.5">
-                ${[[0.5,'0.5x'],[1,'1x'],[1.5,'1.5x'],[2,'2x']].map(([sp,lb]) => `<button type="button" data-ve-speed="${sp}" class="me-chip ${sp===1?'active':''} h-10 px-2 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs font-bold font-mono-code cursor-pointer transition">${lb}</button>`).join('')}
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="veRotBtn" class="h-10 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs font-semibold text-main hover-surface cursor-pointer transition">Rotate 90°</button>
-                <button type="button" id="veFlipBtn" class="h-10 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs font-semibold text-main hover-surface cursor-pointer transition">Mirror</button>
-              </div>
-              <div class="grid grid-cols-4 gap-1.5">
-                ${[['orig','Original'],['9:16','9:16'],['1:1','1:1'],['16:9','16:9']].map(([id,lb]) => `<button type="button" data-ve-aspect="${id}" class="me-chip ${id==='orig'?'active':''} h-9 px-2 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs font-semibold font-mono-code cursor-pointer transition">${lb}</button>`).join('')}
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(overlay);
-      document.body.classList.add('overflow-hidden');
-
-      const srcVid = overlay.querySelector('#veSourceVid');
-      const canvas = overlay.querySelector('#veCanvas');
-      const ctx = canvas.getContext('2d');
-      let rafId = null;
-      let isExporting = false;
-      let recorder = null;
-      let abortExport = false;
-      let stopRequested = false;
-
-      const state = {
-        start: 0, end: 10, dur: 10, speed: 1, muted: false,
-        b: 100, c: 100, s: 100, sep: 0, gs: 0, bl: 0,
-        rotation: 0, flip: false, aspect: 'orig',
-        text: '', textColor: '#ffffff', textPos: 'bot'
-      };
-
-      const fmt = (sec) => {
-        if (!isFinite(sec) || sec < 0) sec = 0;
-        const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-        return `${m}:${String(s).padStart(2, '0')}`;
-      };
-
-      const updateCanvasSize = () => {
-        const vw = srcVid.videoWidth || 720, vh = srcVid.videoHeight || 1280;
-        const rot = Math.abs(state.rotation) % 180 === 90;
-        const baseW = rot ? vh : vw, baseH = rot ? vw : vh;
-        let tw = baseW, th = baseH;
-        if (state.aspect === '9:16') { tw = 540; th = 960; }
-        else if (state.aspect === '1:1') { tw = 720; th = 720; }
-        else if (state.aspect === '16:9') { tw = 960; th = 540; }
-        else {
-          const maxDim = 960;
-          const sc = Math.min(1, maxDim / Math.max(baseW, baseH));
-          tw = Math.max(2, Math.round(baseW * sc));
-          th = Math.max(2, Math.round(baseH * sc));
-        }
-        if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
-      };
-
-      const drawFrame = () => {
-        if (!overlay.isConnected) return;
-        const w = canvas.width, h = canvas.height;
-        ctx.save();
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, w, h);
-
-        ctx.filter = `brightness(${state.b}%) contrast(${state.c}%) saturate(${state.s}%) sepia(${state.sep}%) grayscale(${state.gs}%) blur(${state.bl}px)`;
-
-        if (srcVid.readyState >= 2) {
-          const vw = srcVid.videoWidth || w, vh = srcVid.videoHeight || h;
-          const rot = Math.abs(state.rotation) % 180 === 90;
-          const effW = rot ? vh : vw, effH = rot ? vw : vh;
-          const scale = Math.min(w / effW, h / effH);
-          ctx.translate(w / 2, h / 2);
-          ctx.rotate((state.rotation * Math.PI) / 180);
-          ctx.scale(state.flip ? -scale : scale, scale);
-          ctx.drawImage(srcVid, -vw / 2, -vh / 2, vw, vh);
-        }
-        ctx.restore();
-
-        if (state.text.trim()) {
-          ctx.save();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const yPct = state.textPos === 'top' ? 0.16 : state.textPos === 'mid' ? 0.5 : 0.84;
-          const y = h * yPct;
-          const fontSize = Math.max(22, Math.round(Math.min(w, h) * 0.068));
-          ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", "Noto Sans Sinhala", sans-serif`;
-          ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.14));
-          ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-          ctx.strokeText(state.text, w / 2, y);
-          ctx.fillStyle = state.textColor;
-          ctx.fillText(state.text, w / 2, y);
-          ctx.restore();
-        }
-
-        if (srcVid.currentTime >= state.end) {
-          if (isExporting && !stopRequested && recorder && recorder.state === 'recording') {
-            stopRequested = true;
-            try { recorder.stop(); } catch {}
-          } else if (!isExporting) {
-            srcVid.currentTime = state.start;
-          }
-        }
-
-        const cur = srcVid.currentTime || 0;
-        overlay.querySelector('#veTimeLbl').textContent = `${fmt(cur)} / ${fmt(state.dur)}`;
-        const phPct = state.dur > 0 ? Math.min(100, Math.max(0, (cur / state.dur) * 100)) : 0;
-        overlay.querySelector('#vePlayheadBar').style.left = phPct + '%';
-
-        if (isExporting) {
-          const seg = Math.max(0.1, state.end - state.start);
-          const pct = Math.min(100, Math.max(0, Math.round(((cur - state.start) / seg) * 100)));
-          overlay.querySelector('#veExportPct').textContent = pct + '%';
-          overlay.querySelector('#veExportBar').style.width = pct + '%';
-        }
-
-        rafId = requestAnimationFrame(drawFrame);
-      };
-
-      const syncTrimBar = () => {
-        const startPct = state.dur > 0 ? (state.start / state.dur) * 100 : 0;
-        const endPct = state.dur > 0 ? (state.end / state.dur) * 100 : 100;
-        const bar = overlay.querySelector('#veTrimRangeBar');
-        bar.style.left = startPct + '%';
-        bar.style.width = Math.max(2, endPct - startPct) + '%';
-        overlay.querySelector('#veTrimLblStart').textContent = `${state.start.toFixed(1)}s`;
-        overlay.querySelector('#veTrimLblEnd').textContent = `${state.end.toFixed(1)}s`;
-        const segLen = Math.max(0, state.end - state.start);
-        overlay.querySelector('#veTrimLblDur').textContent = `Length: ${segLen.toFixed(1)}s`;
-        const sizeNote = overlay.querySelector('#veSizeNote');
-        if (sizeNote) {
-          const estMb = ((segLen / Math.max(0.1, state.speed)) * 2.65) / 8; // ~2.5 Mbps video + audio
-          if (estMb > 48) {
-            sizeNote.className = 'text-[11px] font-semibold text-amber-label text-center';
-            sizeNote.textContent = `Est. ${estMb.toFixed(1)} MB — cut shorter to stay under 50 MB for online upload`;
-          } else {
-            sizeNote.className = 'text-[11px] font-mono-code text-dim text-center';
-            sizeNote.textContent = `Est. size: ~${Math.max(0.2, estMb).toFixed(1)} MB`;
-          }
-        }
-      };
-
-      let activeCapStream = null;
-      const stopActiveStream = () => {
-        if (activeCapStream) {
-          try { activeCapStream.getTracks().forEach(tr => tr.stop()); } catch {}
-          activeCapStream = null;
-        }
-      };
-
-      const closeEditor = () => {
-        abortExport = true;
-        if (recorder && recorder.state === 'recording') {
-          try { recorder.stop(); } catch {}
-        }
-        stopActiveStream();
-        if (overlay._exportAudioCtx) {
-          try { overlay._exportAudioCtx.close(); } catch {}
-          overlay._exportAudioCtx = null;
-        }
-        if (rafId) cancelAnimationFrame(rafId);
-        try { srcVid.pause(); } catch {}
-        overlay.remove();
-        if (!wasComposerOpen) document.body.classList.remove('overflow-hidden');
-        if (wasComposerOpen) refreshActiveComposer();
-      };
-
-      let metaInitDone = false;
-      const onMetaReady = () => {
-        if (metaInitDone || !overlay.isConnected) return;
-        metaInitDone = true;
-        const rawDur = srcVid.duration;
-        state.dur = (isFinite(rawDur) && rawDur > 0) ? rawDur : 10;
-        state.start = 0; state.end = state.dur;
-        const sIn = overlay.querySelector('#veStartInput'), eIn = overlay.querySelector('#veEndInput');
-        sIn.max = state.dur; eIn.max = state.dur; sIn.value = 0; eIn.value = state.dur;
-        updateCanvasSize();
-        syncTrimBar();
-        srcVid.muted = false;
-        srcVid.play().catch(() => {
-          srcVid.muted = true;
-          state.muted = true;
-          const mb = overlay.querySelector('#veMuteBtn');
-          if (mb) mb.innerHTML = ic('volX','w-4 h-4');
-          srcVid.play().catch(() => {});
-        });
-        rafId = requestAnimationFrame(drawFrame);
-      };
-
-      if (srcVid.readyState >= 1) onMetaReady();
-      else srcVid.addEventListener('loadedmetadata', onMetaReady, { once: true });
-
-      srcVid.addEventListener('error', () => {
-        toast('Could not load this video format', 'err');
-        closeEditor();
-      });
-
-      srcVid.addEventListener('play', () => {
-        const pb = overlay.querySelector('#vePlayBtn');
-        if (pb) pb.innerHTML = ic('pause','w-4 h-4');
-      });
-      srcVid.addEventListener('pause', () => {
-        const pb = overlay.querySelector('#vePlayBtn');
-        if (pb) pb.innerHTML = ic('play','w-4 h-4');
-      });
-      srcVid.addEventListener('ended', () => {
-        if (isExporting && recorder && recorder.state === 'recording') {
-          try { recorder.stop(); } catch {}
-        } else if (!isExporting) {
-          srcVid.currentTime = state.start;
-          srcVid.play().catch(() => {});
-        }
-      });
-
-      overlay.querySelector('#veCancelBtn').onclick = closeEditor;
-      overlay.querySelector('#vePlayBtn').onclick = () => {
-        if (srcVid.paused) {
-          if (srcVid.currentTime >= state.end - 0.1 || srcVid.currentTime < state.start) srcVid.currentTime = state.start;
-          srcVid.play().catch(() => {});
-          overlay.querySelector('#vePlayBtn').innerHTML = ic('pause','w-4 h-4');
-        } else {
-          srcVid.pause();
-          overlay.querySelector('#vePlayBtn').innerHTML = ic('play','w-4 h-4');
-        }
-      };
-      overlay.querySelector('#veMuteBtn').onclick = () => {
-        state.muted = !state.muted;
-        srcVid.muted = state.muted;
-        overlay.querySelector('#veMuteBtn').innerHTML = ic(state.muted ? 'volX' : 'volOn', 'w-4 h-4');
-      };
-      overlay.querySelector('#veSnapBtn').onclick = () => {
-        canvas.toBlob(b => {
-          if (!b) return;
-          const url = URL.createObjectURL(b);
-          const a = document.createElement('a'); a.href = url; a.download = 'minds-snapshot.png'; a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-          toast('Snapshot saved');
-        }, 'image/png');
-      };
-
-      // Tabs
-      overlay.querySelectorAll('[data-ve-tab]').forEach(btn => {
-        btn.onclick = () => {
-          const t = btn.dataset.veTab;
-          overlay.querySelectorAll('[data-ve-tab]').forEach(b => b.classList.toggle('active', b === btn));
-          ['trim','filter','text','more'].forEach(k => overlay.querySelector('#vePanel-' + k).classList.toggle('hidden', k !== t));
-        };
-      });
-
-      // Toggle extra color sliders
-      overlay.querySelector('#veMoreColorBtn').onclick = () => {
-        const box = overlay.querySelector('#veProColorBox');
-        const hidden = box.classList.toggle('hidden');
-        overlay.querySelector('#veMoreColorBtn').textContent = hidden ? 'More' : 'Less';
-      };
-
-      // Trim sliders
-      overlay.querySelector('#veStartInput').oninput = (e) => {
-        state.start = Math.min(parseFloat(e.target.value), Math.max(0, state.end - 0.5));
-        e.target.value = state.start;
-        srcVid.currentTime = state.start;
-        syncTrimBar();
-      };
-      overlay.querySelector('#veEndInput').oninput = (e) => {
-        state.end = Math.max(parseFloat(e.target.value), Math.min(state.dur, state.start + 0.5));
-        e.target.value = state.end;
-        syncTrimBar();
-      };
-
-      // Filters
-      overlay.querySelectorAll('[data-ve-filter]').forEach(btn => {
-        btn.onclick = () => {
-          const f = ME_FILTERS.find(x => x.id === btn.dataset.veFilter);
-          if (!f) return;
-          state.b = f.b; state.c = f.c; state.s = f.s; state.sep = f.sep; state.gs = f.gs; state.bl = f.bl;
-          overlay.querySelector('#veB').value = f.b; overlay.querySelector('#veValB').textContent = f.b + '%';
-          overlay.querySelector('#veC').value = f.c; overlay.querySelector('#veValC').textContent = f.c + '%';
-          overlay.querySelector('#veS').value = f.s; overlay.querySelector('#veValS').textContent = f.s + '%';
-          overlay.querySelector('#veBl').value = f.bl; overlay.querySelector('#veValBl').textContent = f.bl;
-          overlay.querySelectorAll('[data-ve-filter]').forEach(b => b.classList.toggle('active', b === btn));
-        };
-      });
-      [['#veB','b','#veValB','%'],['#veC','c','#veValC','%'],['#veS','s','#veValS','%'],['#veBl','bl','#veValBl','']].forEach(([sel,key,lbl,u]) => {
-        overlay.querySelector(sel).oninput = (e) => {
-          state[key] = parseFloat(e.target.value);
-          overlay.querySelector(lbl).textContent = state[key] + u;
-        };
-      });
-
-      // Text
-      overlay.querySelector('#veTextInput').oninput = (e) => { state.text = e.target.value; };
-      overlay.querySelector('#veClearTextBtn').onclick = () => { state.text = ''; overlay.querySelector('#veTextInput').value = ''; };
-      overlay.querySelectorAll('[data-ve-color]').forEach(btn => {
-        btn.onclick = () => {
-          state.textColor = btn.dataset.veColor;
-          overlay.querySelectorAll('[data-ve-color]').forEach(b => {
-            const act = b === btn;
-            b.classList.toggle('border-[var(--accent)]', act);
-            b.classList.toggle('scale-110', act);
-            b.classList.toggle('border-white/25', !act);
-          });
-        };
-      });
-      overlay.querySelectorAll('[data-ve-pos]').forEach(btn => {
-        btn.onclick = () => {
-          state.textPos = btn.dataset.vePos;
-          overlay.querySelectorAll('[data-ve-pos]').forEach(b => b.classList.toggle('active', b === btn));
-        };
-      });
-
-      // Speed / Rotate / Flip / Aspect
-      overlay.querySelectorAll('[data-ve-speed]').forEach(btn => {
-        btn.onclick = () => {
-          state.speed = parseFloat(btn.dataset.veSpeed);
-          srcVid.playbackRate = state.speed;
-          overlay.querySelectorAll('[data-ve-speed]').forEach(b => b.classList.toggle('active', b === btn));
-        };
-      });
-      overlay.querySelector('#veRotBtn').onclick = () => { state.rotation = (state.rotation + 90) % 360; updateCanvasSize(); };
-      overlay.querySelector('#veFlipBtn').onclick = () => { state.flip = !state.flip; };
-      overlay.querySelectorAll('[data-ve-aspect]').forEach(btn => {
-        btn.onclick = () => {
-          state.aspect = btn.dataset.veAspect;
-          updateCanvasSize();
-          overlay.querySelectorAll('[data-ve-aspect]').forEach(b => b.classList.toggle('active', b === btn));
-        };
-      });
-
-      // Export edited video
-      overlay.querySelector('#veSaveBtn').onclick = () => {
-        const untouched = state.start === 0 && Math.abs(state.end - state.dur) < 0.25 && state.speed === 1 &&
-          state.b === 100 && state.c === 100 && state.s === 100 && state.sep === 0 && state.gs === 0 && state.bl === 0 &&
-          state.rotation === 0 && !state.flip && state.aspect === 'orig' && !state.text.trim() && !state.muted;
-        if (untouched) { closeEditor(); return toast('Video ready'); }
-        if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
-          closeEditor();
-          return toast('Using original video', 'warn');
-        }
-
-        if (isExporting) return;
-        abortExport = false;
-        stopRequested = false;
-        isExporting = true;
-        overlay.querySelector('#veExportOverlay').classList.remove('hidden');
-
-        const cStream = canvas.captureStream(30);
-        activeCapStream = cStream;
-        if (!state.muted) {
-          let addedAudio = false;
-          if (typeof srcVid.captureStream === 'function') {
-            try {
-              const vStream = srcVid.captureStream();
-              const aTracks = vStream.getAudioTracks();
-              if (aTracks && aTracks.length) {
-                aTracks.forEach(tr => cStream.addTrack(tr));
-                addedAudio = true;
-              }
-            } catch {}
-          }
-          // Fallback for Safari / Firefox via Web Audio MediaStreamDestination
-          if (!addedAudio) {
-            try {
-              const AC = window.AudioContext || window.webkitAudioContext;
-              if (AC) {
-                if (!overlay._exportAudioCtx) {
-                  const actx = new AC();
-                  const srcNode = actx.createMediaElementSource(srcVid);
-                  const destNode = actx.createMediaStreamDestination();
-                  srcNode.connect(destNode);
-                  srcNode.connect(actx.destination);
-                  overlay._exportAudioCtx = actx;
-                  overlay._exportAudioDest = destNode;
-                }
-                if (overlay._exportAudioCtx.state === 'suspended') {
-                  overlay._exportAudioCtx.resume().catch(() => {});
-                }
-                overlay._exportAudioDest.stream.getAudioTracks().forEach(tr => cStream.addTrack(tr));
-              }
-            } catch {}
-          }
-        }
-
-        const chunks = [];
-        const mimeCandidates = [
-          'video/webm;codecs=vp9,opus',
-          'video/webm;codecs=vp8,opus',
-          'video/webm',
-          'video/mp4;codecs=avc1,mp4a.40.2',
-          'video/mp4'
-        ];
-        const chosenMime = (typeof MediaRecorder.isTypeSupported === 'function')
-          ? (mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '')
-          : '';
-        try {
-          recorder = chosenMime
-            ? new MediaRecorder(cStream, { mimeType: chosenMime, videoBitsPerSecond: 2500000 })
-            : new MediaRecorder(cStream);
-        } catch {
-          try { recorder = new MediaRecorder(cStream); }
-          catch {
-            isExporting = false;
-            overlay.querySelector('#veExportOverlay').classList.add('hidden');
-            closeEditor();
-            return toast('Saving edited video is not supported on this device — using original', 'warn');
-          }
-        }
-
-        recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-        recorder.onstop = () => {
-          isExporting = false;
-          stopActiveStream();
-          if (abortExport) { overlay.querySelector('#veExportOverlay').classList.add('hidden'); return; }
-          const finalType = (recorder && recorder.mimeType) || chosenMime || 'video/webm';
-          const outExt = finalType.includes('mp4') ? 'mp4' : 'webm';
-          const outBlob = new Blob(chunks, { type: finalType });
-          if (outBlob.size > 0) {
-            revokeUrl(compState.vid?.preview);
-            compState.vid = {
-              blob: outBlob,
-              preview: URL.createObjectURL(outBlob),
-              ext: outExt,
-              meta: `Edited • ${(outBlob.size / 1048576).toFixed(1)} MB`
-            };
-            toast('Video saved');
-          }
-          closeEditor();
-        };
-
-        overlay.querySelector('#veAbortExportBtn').onclick = () => {
-          abortExport = true;
-          try { if (recorder && recorder.state === 'recording') recorder.stop(); } catch {}
-          isExporting = false;
-          overlay.querySelector('#veExportOverlay').classList.add('hidden');
-        };
-
-        srcVid.currentTime = state.start;
-        srcVid.playbackRate = state.speed;
-        srcVid.muted = state.muted;
-        srcVid.play().then(() => recorder.start(200)).catch(() => {
-          isExporting = false;
-          overlay.querySelector('#veExportOverlay').classList.add('hidden');
-          toast('Please tap Done again', 'err');
-        });
-      };
-    }
-
-    function openPhotoEditor(imgObj) {
-      if (!imgObj || !imgObj.preview) return;
-      const wasComposerOpen = isModalOpen();
-      const overlay = document.createElement('div');
-      overlay.id = 'mePhotoEditorOverlay';
-      overlay.className = 'me-editor-shell fixed inset-0 z-[95] bg-[#090b0f] flex flex-col';
-      overlay.innerHTML = `
-        <div class="shrink-0 h-14 sm:h-16 px-3 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md flex items-center justify-between gap-2">
-          <button type="button" id="peCancelBtn" class="h-10 px-3.5 rounded-xl surface-elevated hover:border-[var(--border-hover)] text-xs sm:text-sm font-semibold text-sub hover:text-main flex items-center gap-1.5 cursor-pointer transition">${ic('arrowLeft','w-4 h-4')}<span>Back</span></button>
-          <div class="text-sm sm:text-[15px] font-bold tracking-tight text-main flex items-center gap-2">${ic('image','w-4 h-4 text-accent-label')}<span>Photo Editor</span></div>
-          <button type="button" id="peSaveBtn" class="h-10 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-lg cursor-pointer transition">${ic('check','w-4 h-4')}<span>Done</span></button>
-        </div>
-        <div class="flex-1 min-h-0 flex items-center justify-center p-4 bg-[#05070b]">
-          <canvas id="peCanvas" class="max-w-full max-h-full rounded-xl shadow-2xl border border-white/10"></canvas>
-        </div>
-        <div class="me-editor-bottom shrink-0 bg-[var(--bg-surface)]/98 backdrop-blur-md border-t border-[var(--border-subtle)] px-4 pt-2.5 sm:pt-3.5 space-y-3">
-          <div class="w-10 h-1 rounded-full bg-white/15 mx-auto sm:hidden"></div>
-          <div class="max-w-xl mx-auto space-y-3">
-            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="peFilterChips">
-              ${ME_FILTERS.map((f, i) => `<button type="button" data-pe-filter="${f.id}" class="me-chip ${i===0?'active':''} shrink-0 h-14 min-w-[70px] px-2.5 rounded-xl border border-[var(--border-subtle)] surface-elevated flex flex-col items-center justify-center gap-1.5 cursor-pointer transition"><span class="w-6 h-6 rounded-full border border-white/20 shadow-inner" style="background:${f.swatch}"></span><span class="text-[11px] font-semibold tracking-tight">${esc(f.label)}</span></button>`).join('')}
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <input id="peTextInput" type="text" maxlength="60" placeholder="Add text on photo..." class="flex-1 min-w-[160px] h-10 rounded-xl surface-elevated px-3.5 text-sm text-main placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
-              <button type="button" id="peRotBtn" class="h-10 px-3.5 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs font-semibold text-main hover-surface cursor-pointer transition">Rotate 90°</button>
-              <button type="button" id="peFlipBtn" class="h-10 px-3.5 rounded-xl border border-[var(--border-subtle)] surface-elevated text-xs font-semibold text-main hover-surface cursor-pointer transition">Mirror</button>
-            </div>
-            <div class="flex items-center gap-3">
-              <div class="flex-1">
-                <div class="flex justify-between text-xs font-semibold mb-1"><span class="text-main">Brightness</span></div>
-                <input id="peB" type="range" min="40" max="180" value="100" class="me-slider" />
-              </div>
-              <button type="button" id="peMoreBtn" class="shrink-0 h-9 px-3 rounded-xl border border-[var(--border-subtle)] surface-elevated text-[11px] font-semibold text-sub hover:text-main cursor-pointer transition">More</button>
-            </div>
-            <div id="peProBox" class="hidden grid grid-cols-2 gap-3 text-[11px] pt-2 border-t border-[var(--border-subtle)]">
-              <div><div class="flex justify-between mb-1"><span class="font-semibold text-sub">Contrast</span></div><input id="peC" type="range" min="40" max="180" value="100" class="me-slider" /></div>
-              <div><div class="flex justify-between mb-1"><span class="font-semibold text-sub">Color</span></div><input id="peS" type="range" min="0" max="220" value="100" class="me-slider" /></div>
-            </div>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(overlay);
-      document.body.classList.add('overflow-hidden');
-
-      const canvas = overlay.querySelector('#peCanvas');
-      const ctx = canvas.getContext('2d');
-      const st = { b: 100, c: 100, s: 100, sep: 0, gs: 0, bl: 0, rot: 0, flip: false, text: '' };
-      const img = new Image();
-
-      const draw = () => {
-        if (!img.naturalWidth) return;
-        const rotated = Math.abs(st.rot) % 180 === 90;
-        const w = rotated ? img.naturalHeight : img.naturalWidth;
-        const h = rotated ? img.naturalWidth : img.naturalHeight;
-        canvas.width = w; canvas.height = h;
-        ctx.save();
-        ctx.filter = `brightness(${st.b}%) contrast(${st.c}%) saturate(${st.s}%) sepia(${st.sep}%) grayscale(${st.gs}%) blur(${st.bl}px)`;
-        ctx.translate(w / 2, h / 2);
-        ctx.rotate((st.rot * Math.PI) / 180);
-        ctx.scale(st.flip ? -1 : 1, 1);
-        ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-        ctx.restore();
-        if (st.text.trim()) {
-          ctx.save();
-          const fs = Math.max(24, Math.round(Math.min(w, h) * 0.07));
-          ctx.font = `800 ${fs}px "Plus Jakarta Sans", "Noto Sans Sinhala", sans-serif`;
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.lineWidth = Math.max(3, Math.round(fs * 0.14));
-          ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-          ctx.strokeText(st.text, w / 2, h * 0.86);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(st.text, w / 2, h * 0.86);
-          ctx.restore();
-        }
-      };
-
-      img.onload = draw;
-      img.onerror = () => { toast('Could not load this photo', 'err'); closePe(); };
-      img.src = imgObj.preview;
-
-      const closePe = () => {
-        overlay.remove();
-        if (!wasComposerOpen) document.body.classList.remove('overflow-hidden');
-        if (wasComposerOpen) refreshActiveComposer();
-      };
-      overlay.querySelector('#peCancelBtn').onclick = closePe;
-      overlay.querySelectorAll('[data-pe-filter]').forEach(btn => {
-        btn.onclick = () => {
-          const f = ME_FILTERS.find(x => x.id === btn.dataset.peFilter);
-          if (!f) return;
-          st.b = f.b; st.c = f.c; st.s = f.s; st.sep = f.sep; st.gs = f.gs; st.bl = f.bl;
-          overlay.querySelector('#peB').value = f.b;
-          overlay.querySelector('#peC').value = f.c;
-          overlay.querySelector('#peS').value = f.s;
-          overlay.querySelectorAll('[data-pe-filter]').forEach(b => b.classList.toggle('active', b === btn));
-          draw();
-        };
-      });
-      overlay.querySelector('#peMoreBtn').onclick = () => {
-        const box = overlay.querySelector('#peProBox');
-        const hidden = box.classList.toggle('hidden');
-        overlay.querySelector('#peMoreBtn').textContent = hidden ? 'More' : 'Less';
-      };
-      [['#peB','b'],['#peC','c'],['#peS','s']].forEach(([sel,k]) => {
-        overlay.querySelector(sel).oninput = (e) => { st[k] = parseFloat(e.target.value); draw(); };
-      });
-      overlay.querySelector('#peTextInput').oninput = (e) => { st.text = e.target.value; draw(); };
-      overlay.querySelector('#peRotBtn').onclick = () => { st.rot = (st.rot + 90) % 360; draw(); };
-      overlay.querySelector('#peFlipBtn').onclick = () => { st.flip = !st.flip; draw(); };
-      overlay.querySelector('#peSaveBtn').onclick = () => {
-        const keepAlpha = imgObj.ext === 'png' || imgObj.ext === 'webp';
-        const outMime = keepAlpha ? 'image/png' : 'image/jpeg';
-        const outExt = keepAlpha ? 'png' : 'jpg';
-        canvas.toBlob(blob => {
-          if (!blob) return toast('Could not save photo', 'err');
-          revokeUrl(compState.img?.preview);
-          compState.img = {
-            blob,
-            preview: URL.createObjectURL(blob),
-            ext: outExt,
-            meta: `Edited • ${Math.round(blob.size / 1024)} KB`
-          };
-          toast('Photo saved');
-          closePe();
-        }, outMime, keepAlpha ? undefined : 0.92);
-      };
-    }
-
-        function triggerDoubleTapGreat(pid, containerEl) {
+    function triggerDoubleTapGreat(pid, containerEl) {
       if (containerEl) {
         const old = containerEl.querySelector('.dt-burst');
         if (old) old.remove();
