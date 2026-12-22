@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Minds by SITH" />
+  <link rel="manifest" id="pwaManifest" />
   <title>Minds by SITH</title>
   <meta name="description" content="Minds by SITH — Rooms and anonymous posts." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -191,6 +192,38 @@
       animation: skelShimmer 1.35s ease-in-out infinite;
       border-radius: 0.65rem;
     }
+    /* Double-tap to Great floating burst */
+    @keyframes dtBurst {
+      0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+      25% { transform: translate(-50%, -50%) scale(1.22); opacity: 1; }
+      70% { transform: translate(-50%, -50%) scale(1.0); opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(1.38); opacity: 0; }
+    }
+    .dt-burst {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      pointer-events: none;
+      z-index: 20;
+      animation: dtBurst 0.68s cubic-bezier(.22, 1, .36, 1) forwards;
+      filter: drop-shadow(0 8px 24px rgba(250, 208, 0, 0.55));
+    }
+    /* Pull-to-refresh pill */
+    #ptrIndicator {
+      position: fixed;
+      top: calc(58px + var(--safe-t));
+      left: 50%;
+      transform: translate(-50%, -90px);
+      z-index: 45;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      pointer-events: none;
+      opacity: 0;
+    }
+    #ptrIndicator.visible {
+      opacity: 1;
+    }
+    @keyframes ptrSpin { to { transform: rotate(360deg); } }
+    .ptr-spin { animation: ptrSpin 0.8s linear infinite; }
 
     /* Mobile Bottom Nav & Safe Area */
     :root { --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
@@ -454,6 +487,10 @@
 </head>
 <body class="min-h-screen">
   <div id="circadianOverlay" class="fixed inset-0 z-[90] pointer-events-none circadian-overlay circadian-off"></div>
+  <div id="ptrIndicator" class="lg:hidden px-3.5 py-2 rounded-full surface-card accent-card-border shadow-xl flex items-center gap-2 text-xs font-bold text-main">
+    <span id="ptrIcon" class="w-4 h-4 rounded-full border-2 border-[var(--accent)] border-t-transparent inline-block"></span>
+    <span id="ptrLabel">Pull to refresh</span>
+  </div>
 
   <!-- Splash Screen -->
   <div id="splashScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[var(--bg-app)] cursor-pointer transition-opacity duration-300" role="button" tabindex="0" aria-label="Enter Minds by SITH">
@@ -634,7 +671,8 @@
       ban: '<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
       user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
       reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
-      moreH: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>'
+      moreH: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
+      pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'
     };
 
     const ic = (name, cls = 'w-4 h-4') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls} shrink-0" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
@@ -804,7 +842,9 @@
       followed: 'sith_minds_followed_rooms_v1',
       vidMuted: 'sith_minds_videos_muted_v1',
       lastPost: 'sith_minds_last_post_ms',
-      activeIdentity: 'sith_minds_active_identity_v1'
+      activeIdentity: 'sith_minds_active_identity_v1',
+      draft: 'sith_minds_draft_v1',
+      pinned: 'sith_minds_pinned_v1'
     };
 
     const TAGS = {
@@ -820,7 +860,8 @@
       PR_S: '\u2063PR:', PR_E: ':PR\u2063',
       OWN_S: '\u2063OWN:', OWN_E: ':OWN\u2063',
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
-      RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063'
+      RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
+      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063'
     };
 
     const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
@@ -923,9 +964,13 @@
     const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
     let isLight = safeGet(KEYS.theme) === 'light';
-    let prefs = loadJ(KEYS.prefs, { circadianMode: 'off', curfewMode: 'off', lang: 'en', feedMode: 'snap' });
+    let prefs = loadJ(KEYS.prefs, { circadianMode: 'off', curfewMode: 'off', lang: 'en', feedMode: 'snap', dataSaver: false });
     if (prefs.circadianMode === 'auto') prefs.circadianMode = 'off';
     if (prefs.feedMode !== 'scroll' && prefs.feedMode !== 'snap') prefs.feedMode = 'snap';
+    if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = false;
+    let pinnedPostIds = new Set(loadJ(KEYS.pinned, []));
+    let loadedPhotoIds = new Set();
+    let deferredInstallPrompt = null;
 
     let nav = 'home'; // 'home' | 'trending' | 'rooms' | 'minds' | 'profile'
     let profileTab = 'posts'; // 'posts' | 'great' | 'saved'
@@ -1034,12 +1079,18 @@
     let editPostDraft = '';
     let composerTargetRoom = 'minds';
 
+    const savedDraft = loadJ(KEYS.draft, { text: '', cwText: '', cwOpen: false });
     let compState = {
-      text: '', cwOpen: false, cwText: '', is24h: false, allowDl: true,
+      text: typeof savedDraft.text === 'string' ? savedDraft.text : '',
+      cwOpen: Boolean(savedDraft.cwOpen),
+      cwText: typeof savedDraft.cwText === 'string' ? savedDraft.cwText : '',
+      is24h: false, allowDl: true,
       pollMode: 'none', pollOpts: ['', ''],
       img: null, vid: null, aud: null, rawAud: null,
       voiceMask: 'deep', recording: false, recSec: 0
     };
+    const saveDraftNow = () => saveJ(KEYS.draft, { text: compState.text, cwText: compState.cwText, cwOpen: compState.cwOpen });
+    const clearDraftNow = () => { try { localStorage.removeItem(KEYS.draft); } catch {} };
     let mediaRecorder = null, recInterval = null, recStream = null, isSubmitting = false;
     let musicOpen = false, viewObserver = null, videoAutoObserver = null;
     let activeAudioEl = null, activeAudioWid = null, selectedPmThread = '';
@@ -1328,6 +1379,7 @@
       const cw = (meta.contentWarning || '').trim();
       if (cw) packed += `${TAGS.CW_S}${cw}${TAGS.CW_E}`;
       if (meta.postedAsOwner) packed += `${TAGS.OWN_S}1${TAGS.OWN_E}`;
+      if (meta.pinned) packed += `${TAGS.PIN_S}1${TAGS.PIN_E}`;
       if (meta.postedAsOwner && meta.allowDownload === false) packed += `${TAGS.DL_S}0${TAGS.DL_E}`;
       if (meta.audioUrl && (meta.photoUrl || meta.videoUrl)) packed += `${TAGS.A_S}${meta.audioUrl}${TAGS.A_E}`;
       if (meta.pollOptions && meta.pollOptions.length >= 2) {
@@ -1348,6 +1400,7 @@
       const rm = extractTag(c, TAGS.R_S, TAGS.R_E); c = rm.rest;
       const cw = extractTag(c, TAGS.CW_S, TAGS.CW_E); c = cw.rest;
       const own = extractTag(c, TAGS.OWN_S, TAGS.OWN_E); c = own.rest;
+      const pin = extractTag(c, TAGS.PIN_S, TAGS.PIN_E); c = pin.rest;
       const dl = extractTag(c, TAGS.DL_S, TAGS.DL_E); c = dl.rest;
       let pollMode = raw.poll_mode === 'duel' ? 'duel' : 'poll', pollOptions = Array.isArray(raw.poll_options) ? raw.poll_options : null;
       const du = extractTag(c, TAGS.D_S, TAGS.D_E); if (du.val && !pollOptions) { try { pollOptions = JSON.parse(du.val); pollMode = 'duel'; } catch {} } c = du.rest;
@@ -1390,6 +1443,7 @@
           created_at: raw.created_at,
           edited_at: raw.edited_at || null,
           postedAsOwner: Boolean(raw.posted_as_owner) || own.val === '1',
+          pinned: pin.val === '1' || pinnedPostIds.has(raw.id),
           allowDownload: typeof raw.allow_download === 'boolean' ? raw.allow_download : dl.val !== '0',
           replies
         }
@@ -1716,7 +1770,10 @@
         : activeCard.querySelector('video[data-feed-video]');
 
       if (activeVid) {
-        if (activeVid.dataset.userPaused === '1') {
+        if (prefs.dataSaver && activeVid.dataset.userLoaded !== '1') {
+          pauseAllOtherVideos(activeVid);
+          updatePlayBadge(activeVid.id, true);
+        } else if (activeVid.dataset.userPaused === '1') {
           ensureVideoSrc(activeVid);
           pauseAllOtherVideos(activeVid);
           updatePlayBadge(activeVid.id, true);
@@ -1859,6 +1916,11 @@
         list = list.filter(p => (p.displayContent || '').toLowerCase().includes(q) || getRoom(p.roomId).name.toLowerCase().includes(q));
       }
       list.sort((a, b) => {
+        if (activeRoomId) {
+          const pa = (a.pinned || pinnedPostIds.has(a.id)) ? 1 : 0;
+          const pb = (b.pinned || pinnedPostIds.has(b.id)) ? 1 : 0;
+          if (pb !== pa) return pb - pa;
+        }
         if (nav === 'trending') {
           const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4;
           const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4;
@@ -2026,7 +2088,7 @@
               ${authorIcon}
               <span>${isMinds ? 'Posting anonymously in <strong class="text-main">Minds</strong>' : `Posting as <strong class="text-main">${esc(r.name)}</strong> <span class="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold ml-1">Owner</span>`}</span>
             </div>
-            <span id="compChar" class="font-mono-code text-xs tabular-nums">${compState.text.length}/500</span>
+            <span class="flex items-center gap-2"><span id="draftLbl" class="text-[10px] font-semibold text-accent-label ${compState.text.trim()?'':'hidden'}">Draft saved</span><span id="compChar" class="font-mono-code text-xs tabular-nums">${compState.text.length}/500</span></span>
           </div>
 
           <textarea id="compInput" rows="3" maxlength="500" aria-label="Write post" placeholder="${esc(isMinds ? t.mindsPh : t.roomPh)}" class="w-full resize-none bg-transparent text-[15.5px] leading-relaxed text-main placeholder:text-[var(--text-muted)] focus:outline-none surface-elevated rounded-xl p-3">${esc(compState.text)}</textarea>
@@ -2069,6 +2131,9 @@
       if (inp) {
         inp.oninput = (e) => {
           compState.text = e.target.value;
+          saveDraftNow();
+          const dl = mountEl.querySelector('#draftLbl');
+          if (dl) dl.classList.toggle('hidden', !compState.text.trim());
           const ch = mountEl.querySelector('#compChar');
           if (ch) ch.textContent = `${compState.text.length}/500`;
           const cb = mountEl.querySelector('#crisisBanner');
@@ -2079,7 +2144,7 @@
         };
       }
       const cw = mountEl.querySelector('#cwInput');
-      if (cw) cw.oninput = (e) => { compState.cwText = e.target.value; };
+      if (cw) cw.oninput = (e) => { compState.cwText = e.target.value; saveDraftNow(); };
       mountEl.querySelectorAll('[data-poll-idx]').forEach(el => {
         el.oninput = (e) => { compState.pollOpts[Number(el.dataset.pollIdx)] = e.target.value; };
       });
@@ -2308,6 +2373,7 @@
                   ${!isMinds
                     ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[15px] font-bold text-main hover:text-accent-label cursor-pointer">${p.postedAsOwner ? esc(r.name) : 'Minds'}</button>`
                     : `<span class="text-[15px] font-bold text-main">Minds</span>`}
+                  ${(p.pinned || pinnedPostIds.has(p.id)) && activeRoomId ? `<span class="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold inline-flex items-center gap-1">${ic('pin','w-2.5 h-2.5')}Pinned</span>` : ''}
                   ${p.postedAsOwner && !isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-extrabold">Owner</span>' : ''}
                   ${p.isMine && !(p.postedAsOwner && !isMinds) ? '<span class="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold">You</span>' : ''}
                   ${!activeRoomId && nav !== 'minds' && !isMinds ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" class="text-[13px] text-dim hover:text-accent-label cursor-pointer">in ${esc(r.name)}</button>` : ''}
@@ -2329,6 +2395,7 @@
                 <button type="button" data-action="copy-share" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('share','w-3.5 h-3.5')}Share</button>
                 ${p.isMine && !isEditing && (Date.now()-new Date(p.created_at).getTime()<=300000) ? `<button type="button" data-action="start-edit-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('pencil','w-3.5 h-3.5')}Edit</button>` : ''}
                 ${!p.isMine ? `<button type="button" data-action="mute-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-sub flex items-center gap-2 cursor-pointer">${ic('eyeOff','w-3.5 h-3.5')}Hide</button><button type="button" data-action="report-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('flag','w-3.5 h-3.5')}Report</button>` : ''}
+                ${isOwner ? `<button type="button" data-action="toggle-pin-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-accent-label flex items-center gap-2 cursor-pointer">${ic('pin','w-3.5 h-3.5')}${(p.pinned || pinnedPostIds.has(p.id)) ? 'Unpin' : 'Pin post'}</button>` : ''}
                 ${canDelete ? `<button type="button" data-action="ask-delete-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('trash','w-3.5 h-3.5')}Delete</button>` : ''}
               </div>` : ''}`}
             </div>
@@ -2339,12 +2406,14 @@
           <div class="post-body-slot ${isExp ? 'hidden' : ''} ${cwHidden ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
             ${isEditing ? `<div class="space-y-2"><textarea id="editDraftBox" rows="3" maxlength="500" class="w-full rounded-xl surface-elevated p-3 text-sm text-main focus:outline-none focus:border-[var(--accent)]">${esc(editPostDraft)}</textarea><div class="flex justify-end gap-2"><button type="button" data-action="cancel-edit-post" class="px-3 py-1 rounded-lg text-xs text-dim hover:text-main cursor-pointer">Cancel</button><button type="button" data-action="save-edit-post" data-post-id="${esc(p.id)}" class="px-3 py-1 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-text)] flex items-center gap-1 cursor-pointer">${ic('check','w-3.5 h-3.5')}Save</button></div></div>` : (p.displayContent ? `<p class="text-[15.5px] leading-[1.65] text-main whitespace-pre-wrap break-words">${renderRichText(p.displayContent)}</p>` : '')}
 
-            ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" data-action="open-lightbox" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-zoom-in">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
+            ${photoSrc ? (prefs.dataSaver && !loadedPhotoIds.has(p.id)
+              ? `<button type="button" data-action="load-saved-photo" data-post-id="${esc(p.id)}" class="w-full h-36 rounded-xl surface-elevated border border-dashed border-[var(--border-hover)] hover:border-[var(--accent)] flex flex-col items-center justify-center gap-2 text-sub hover:text-main cursor-pointer transition">${ic('image','w-6 h-6 text-accent-label')}<span class="text-xs font-bold">Tap to load photo</span><span class="text-[11px] text-dim">Data Saver is ON</span></button>`
+              : `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>`) : ''}
 
-            ${videoSrc ? `<div data-video-slot="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap">
+            ${videoSrc ? `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap">
               <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
-              <button type="button" data-action="toggle-video-play" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
-                <span data-play-badge="${vidId}" class="hidden w-14 h-14 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center shadow-lg transition">${ic('play','w-6 h-6 ml-0.5')}</span>
+              <button type="button" data-action="toggle-video-play" data-post-id="${esc(p.id)}" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
+                <span data-play-badge="${vidId}" class="${prefs.dataSaver ? '' : 'hidden'} w-14 h-14 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 text-white flex flex-col items-center justify-center shadow-lg transition">${ic('play','w-6 h-6 ml-0.5')}</span>
               </button>
               <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="video-ctrl-btn absolute top-3 right-3 z-10 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4')}
@@ -2885,6 +2954,7 @@
         revokeUrl(compState.img?.preview);
         revokeUrl(compState.vid?.preview);
         revokeUrl(compState.aud?.preview);
+        clearDraftNow();
         compState = { text: '', cwOpen: false, cwText: '', is24h: false, allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
         closeModal();
         if (targetRoomId === 'minds') { nav = 'minds'; activeRoomId = null; }
@@ -3304,6 +3374,14 @@
           <button type="button" data-action="set-feed-mode" data-mode="snap" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode!=='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Snap Feed (Swipe)</button>
           <button type="button" data-action="set-feed-mode" data-mode="scroll" class="h-10 rounded-xl text-xs font-bold border cursor-pointer ${prefs.feedMode==='scroll'?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">Classic Scroll</button>
         </div></div>
+        <div class="space-y-2"><div class="text-xs font-bold text-sub">Data Saver</div>
+          <button type="button" data-action="toggle-data-saver" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${prefs.dataSaver?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
+            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'Data Saver ON (tap to load media)':'Data Saver OFF (normal loading)'}</span>
+          </button>
+        </div>
+        ${deferredInstallPrompt ? `<div class="space-y-2"><div class="text-xs font-bold text-sub">App</div>
+          <button type="button" data-action="install-pwa" class="w-full h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer">${ic('dl','w-4 h-4')}<span>Install Minds App</span></button>
+        </div>` : ''}
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Video Sound Default</div>
           <button type="button" data-action="toggle-video-mute-studio" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${!videosMuted?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
             ${ic(videosMuted?'volX':'volOn','w-4 h-4')}<span>${videosMuted?'Muted on scroll (tap to turn sound ON)':'Sound ON for scrolled videos'}</span>
@@ -3548,18 +3626,79 @@
           openPostMenuId = (openPostMenuId === pid) ? null : pid;
           renderMain();
           break;
+        case 'toggle-data-saver':
+          prefs.dataSaver = !prefs.dataSaver;
+          saveJ(KEYS.prefs, prefs);
+          renderAll();
+          openStudio();
+          toast(prefs.dataSaver ? 'Data Saver ON' : 'Data Saver OFF');
+          break;
+        case 'install-pwa':
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.catch(() => {}).finally(() => { deferredInstallPrompt = null; });
+          }
+          break;
+        case 'load-saved-photo':
+          loadedPhotoIds.add(pid);
+          renderMain();
+          break;
+        case 'toggle-pin-post':
+          openPostMenuId = null;
+          togglePinPost(pid);
+          break;
+        case 'media-tap': {
+          const now = Date.now();
+          const key = 'img:' + pid;
+          if (window._lastMediaTapKey === key && (now - (window._lastMediaTapAt || 0)) < 300) {
+            clearTimeout(window._singleTapTimer);
+            window._lastMediaTapKey = '';
+            triggerDoubleTapGreat(pid, actEl.closest('[data-dt-post]'));
+          } else {
+            window._lastMediaTapKey = key;
+            window._lastMediaTapAt = now;
+            clearTimeout(window._singleTapTimer);
+            window._singleTapTimer = setTimeout(() => {
+              const p = posts.find(x => x.id === pid);
+              if (!p) return;
+              const src = resolveMediaSrc(p.photoUrl, p.photoRef);
+              if (!src) return;
+              document.getElementById('lightboxImg').src = src;
+              const dl = document.getElementById('lightboxDl');
+              dl.href = src; dl.setAttribute('download', `minds-${String(pid).replace(/[^a-zA-Z0-9_-]/g,'')}.jpg`); dl.innerHTML = ic('dl','w-5 h-5');
+              document.getElementById('lightboxClose').innerHTML = ic('x','w-5 h-5');
+              document.getElementById('lightboxRoot').classList.remove('hidden');
+              document.body.classList.add('overflow-hidden');
+            }, 260);
+          }
+          break;
+        }
         case 'toggle-video-play': {
           const v = document.getElementById(actEl.dataset.videoId);
           if (!v) break;
-          ensureVideoSrc(v);
-          if (v.paused) {
-            v.dataset.userPaused = '0';
-            playVideoSafely(v);
-          } else {
-            v.dataset.userPaused = '1';
-            v.pause();
-            updatePlayBadge(v.id, true);
+          const now = Date.now();
+          const key = 'vid:' + (pid || v.id);
+          if (pid && window._lastMediaTapKey === key && (now - (window._lastMediaTapAt || 0)) < 300) {
+            clearTimeout(window._singleTapTimer);
+            window._lastMediaTapKey = '';
+            triggerDoubleTapGreat(pid, actEl.closest('[data-dt-post]'));
+            break;
           }
+          window._lastMediaTapKey = key;
+          window._lastMediaTapAt = now;
+          clearTimeout(window._singleTapTimer);
+          window._singleTapTimer = setTimeout(() => {
+            v.dataset.userLoaded = '1';
+            ensureVideoSrc(v);
+            if (v.paused) {
+              v.dataset.userPaused = '0';
+              playVideoSafely(v);
+            } else {
+              v.dataset.userPaused = '1';
+              v.pause();
+              updatePlayBadge(v.id, true);
+            }
+          }, 240);
           break;
         }
         case 'open-video-fullscreen': {
@@ -4547,7 +4686,118 @@
       };
     }
 
-        // Boot & Official Google Auth Session Listener
+        function triggerDoubleTapGreat(pid, containerEl) {
+      if (containerEl) {
+        const old = containerEl.querySelector('.dt-burst');
+        if (old) old.remove();
+        const burst = document.createElement('div');
+        burst.className = 'dt-burst';
+        burst.innerHTML = greatBulbSvg(true, 76);
+        containerEl.appendChild(burst);
+        setTimeout(() => burst.remove(), 720);
+      }
+      const already = (myReacts[pid] || []).includes('great');
+      if (!already) toggleGreat(pid);
+    }
+
+    async function togglePinPost(pid) {
+      const p = posts.find(x => x.id === pid);
+      if (!p || !isRoomAdmin(p.roomId)) return toast('Only the room owner can pin posts', 'err');
+      const willPin = !(p.pinned || pinnedPostIds.has(pid));
+      if (willPin) {
+        pinnedPostIds.add(pid);
+        p.pinned = true;
+      } else {
+        pinnedPostIds.delete(pid);
+        p.pinned = false;
+      }
+      saveJ(KEYS.pinned, [...pinnedPostIds]);
+      if (String(pid).startsWith('local-')) saveLocalPosts();
+      if (sb && !String(pid).startsWith('local-')) {
+        try {
+          const repacked = packPostContent(p.displayContent || '', {
+            roomId: p.roomId, contentWarning: p.contentWarning, postedAsOwner: p.postedAsOwner,
+            allowDownload: p.allowDownload, audioUrl: p.audioUrl, photoUrl: p.photoUrl, videoUrl: p.videoUrl,
+            pollOptions: p.pollOptions, pollMode: p.pollMode, expiresAtMs: p.expiresAtMs, pinned: willPin
+          });
+          await sb.from('posts').update({ content: repacked }).eq('id', pid);
+        } catch {}
+      }
+      renderMain();
+      toast(willPin ? 'Post pinned to top' : 'Post unpinned');
+    }
+
+    // Inline PWA Manifest (Add to Home Screen)
+    try {
+      const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23090b0f'/%3E%3Cpath d='M83 74 L138 102 C155 112 155 154 122 154 L70 154 C40 154 38 117 58 106' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M109 118 L54 90 C37 80 37 38 70 38 L122 38 C152 38 154 75 134 86' fill='none' stroke='%23fad000' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
+      const manifestObj = {
+        name: 'Minds by SITH',
+        short_name: 'Minds',
+        start_url: location.href.split('#')[0],
+        display: 'standalone',
+        background_color: '#090b0f',
+        theme_color: '#090b0f',
+        icons: [{ src: iconSvg, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+      };
+      const mBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+      const mLink = document.getElementById('pwaManifest');
+      if (mLink) mLink.href = URL.createObjectURL(mBlob);
+    } catch {}
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    // Mobile Pull-to-Refresh
+    (() => {
+      const ptrEl = document.getElementById('ptrIndicator');
+      const ptrLbl = document.getElementById('ptrLabel');
+      const ptrIcon = document.getElementById('ptrIcon');
+      if (!ptrEl || !ptrLbl || !ptrIcon) return;
+      let startY = 0, pulling = false, refreshing = false, dist = 0;
+      document.addEventListener('touchstart', (e) => {
+        if (refreshing || isModalOpen() || window.scrollY > 2 || e.touches.length !== 1) return;
+        startY = e.touches[0].clientY;
+        pulling = true;
+        dist = 0;
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!pulling || refreshing) return;
+        const dy = e.touches[0].clientY - startY;
+        if (dy <= 0 || window.scrollY > 2) { dist = 0; ptrEl.classList.remove('visible'); ptrEl.style.transform = 'translate(-50%, -90px)'; return; }
+        dist = Math.min(110, dy * 0.55);
+        if (dist > 14) {
+          ptrEl.classList.add('visible');
+          ptrEl.style.transform = `translate(-50%, ${Math.min(12, dist - 72)}px)`;
+          ptrLbl.textContent = dist >= 62 ? 'Release to refresh' : 'Pull to refresh';
+          ptrIcon.classList.remove('ptr-spin');
+        }
+      }, { passive: true });
+      document.addEventListener('touchend', () => {
+        if (!pulling) return;
+        pulling = false;
+        if (dist >= 62 && !refreshing) {
+          refreshing = true;
+          ptrEl.classList.add('visible');
+          ptrEl.style.transform = 'translate(-50%, 8px)';
+          ptrLbl.textContent = 'Refreshing...';
+          ptrIcon.classList.add('ptr-spin');
+          Promise.resolve(fetchAll()).finally(() => {
+            setTimeout(() => {
+              refreshing = false;
+              ptrIcon.classList.remove('ptr-spin');
+              ptrEl.classList.remove('visible');
+              ptrEl.style.transform = 'translate(-50%, -90px)';
+            }, 350);
+          });
+        } else {
+          ptrEl.classList.remove('visible');
+          ptrEl.style.transform = 'translate(-50%, -90px)';
+        }
+      }, { passive: true });
+    })();
+
+    // Boot & Official Google Auth Session Listener
     if (sb && sb.auth) {
       sb.auth.getSession().then(({ data }) => {
         currentUser = data?.session?.user || null;
