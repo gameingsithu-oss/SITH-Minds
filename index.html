@@ -4348,7 +4348,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (window._ensuringPersonalRoom) return null;
       const myRid = getUserPersonalRoomId();
       if (!myRid) return null;
-      const existing = getAllRooms().find(r => r.id === myRid || (r.ownerUserId && r.ownerUserId === currentUser.id));
+      const gNameLower = (getUserDisplayName() || '').trim().toLowerCase();
+      const allNow = getAllRooms();
+      const existing = allNow.find(r => r.id === myRid || (r.ownerUserId && r.ownerUserId === currentUser.id));
       if (existing) {
         if (!unlockedRoomIds.has(existing.id)) {
           unlockedRoomIds.add(existing.id);
@@ -4357,6 +4359,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
         return existing;
       }
+      // Do NOT create a new room if this user already created/unlocked a room on this device or already has a room with their exact Google name
+      const alreadyOwned = allNow.find(r => r.isCustom && (unlockedRoomIds.has(r.id) || (gNameLower && (r.name || '').trim().toLowerCase() === gNameLower)));
+      if (alreadyOwned) return alreadyOwned;
       window._ensuringPersonalRoom = true;
       try {
         const gName = (getUserDisplayName() || 'My Room').slice(0, 32);
