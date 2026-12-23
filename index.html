@@ -10,7 +10,7 @@
   <link rel="manifest" id="pwaManifest" />
   <title>Minds by SITH</title>
   <meta name="description" content="Minds by SITH — Rooms and anonymous posts." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:a/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -687,7 +687,8 @@
       if (!currentUser) return 'Guest';
       return currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || (currentUser.email || '').split('@')[0] || 'Member';
     };
-    const getUserAvatar = () => currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture || '';
+    const hdGoogleImg = (u) => (typeof u === 'string' && u.includes('googleusercontent.com')) ? u.replace(/=s\d+-c\b/, '=s400-c') : u;
+    const getUserAvatar = () => hdGoogleImg(currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture || '');
 
     function requireAuth(actionLabel = 'continue') {
       if (currentUser) return true;
@@ -1050,8 +1051,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     let imgFallbackSeq = 0;
     const roomBannerUrl = (r) => isSafeUrl(r.coverImage) ? r.coverImage : (r.art || ART_COMMUNITY);
     const roomProfileUrl = (r) => {
-      if (isSafeUrl(r.profileImage)) return r.profileImage;
-      if (r.icon && isSafeUrl(r.icon)) return r.icon;
+      if (isSafeUrl(r.profileImage)) return hdGoogleImg(r.profileImage);
+      if (r.icon && isSafeUrl(r.icon)) return hdGoogleImg(r.icon);
       return roomBannerUrl(r);
     };
     const buildSafeImg = (urls, alt, cls) => {
@@ -1067,7 +1068,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
       return `<img src="${esc(dedup[0])}" data-fb-key="${key}" data-fb-idx="0" data-img-fb="1" alt="${esc(alt)}" class="${cls}">`;
     };
-    const roomBannerImg = (r, cls) => buildSafeImg([r.coverImage, r.art, ART_COMMUNITY], r.name, cls);
+    const roomBannerImg = (r, cls) => { const src = (isSafeUrl(r.coverImage) ? r.coverImage : (isSafeUrl(r.art) ? r.art : '')); return src ? buildSafeImg([src, ART_COMMUNITY], r.name, cls) : `<div class="${cls}" style="background:linear-gradient(135deg,#181b24 0%,#262b38 48%,#11141c 100%);"></div>`; };
     const roomAvatarImg = (r, cls) => buildSafeImg([roomProfileUrl(r), r.coverImage, r.art, ART_COMMUNITY], r.name, cls);
 
     /* IndexedDB media store */
