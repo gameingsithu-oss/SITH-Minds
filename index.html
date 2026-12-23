@@ -735,8 +735,6 @@
       if (!sb || !sb.auth) {
         return toast('Authentication service is unavailable right now', 'err');
       }
-      if (window._googleSigningIn) return;
-      window._googleSigningIn = true;
       const btns = document.querySelectorAll('[data-action="google-sign-in"]');
       const origHtml = [];
       btns.forEach((b, i) => {
@@ -745,21 +743,24 @@
         b.classList.add('opacity-70', 'pointer-events-none');
         b.innerHTML = '<span>Opening Google...</span>';
       });
+      let resetTimer = null;
       const resetBtns = () => {
-        window._googleSigningIn = false;
+        if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
         btns.forEach((b, i) => {
           b.disabled = false;
           b.classList.remove('opacity-70', 'pointer-events-none');
           if (origHtml[i]) b.innerHTML = origHtml[i];
         });
       };
+      resetTimer = setTimeout(resetBtns, 8000);
       try {
-        const redirectUrl = location.href.split('#')[0];
-        const { error } = await sb.auth.signInWithOAuth({
+        const redirectUrl = `${location.origin}${location.pathname}`;
+        const { data, error } = await sb.auth.signInWithOAuth({
           provider: 'google',
           options: { redirectTo: redirectUrl }
         });
-        if (error) { resetBtns(); toast(error.message || 'Could not start Google Sign-In', 'err'); }
+        if (error) { resetBtns(); toast(error.message || 'Could not start Google Sign-In', 'err'); return; }
+        if (data && data.url) { location.assign(data.url); }
       } catch (err) {
         resetBtns();
         toast('Google Sign-In failed. Please try again.', 'err');
@@ -1413,23 +1414,36 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         hasMoreRemote = pRows.length === PAGE_SIZE;
         if (pRows.length) oldestPostIso = pRows[pRows.length - 1].created_at;
         const pIds = pRows.map(p => p.id), repMap = new Map();
-        if (pIds.length) {
-          const { data: repRows } = await sb.from('replies').select('*').in('post_id', pIds).order('created_at', { ascending: true }).limit(600);
-          (repRows || []).forEach(r => { if (!repMap.has(r.post_id)) repMap.set(r.post_id, []); repMap.get(r.post_id).push(r); });
-        }
         const parsedPosts = [];
         pRows.forEach(row => {
-          const res = parseRaw(row, repMap.get(row.id) || []);
+          const res = parseRaw(row, []);
           if (!res.isRoom) parsedPosts.push(res.post);
         });
         const rIds = new Set(parsedPosts.map(p => p.id));
         posts = [...posts.filter(p => String(p.id).startsWith('local-') && !rIds.has(p.id)), ...parsedPosts];
+        isFeedLoading = false;
+        renderAll();
         MediaStore.hydratePosts(posts).then((changed) => { if (changed) renderMain(); });
 
-        // Sync cross-device private messages if table exists
+        // Load replies in background so feed renders instantly
+        if (pIds.length) {
+          sb.from('replies').select('*').in('post_id', pIds).order('created_at', { ascending: true }).limit(600).then(({ data: repRows }) => {
+            if (!Array.isArray(repRows) || !repRows.length) return;
+            repRows.forEach(r => { if (!repMap.has(r.post_id)) repMap.set(r.post_id, []); repMap.get(r.post_id).push(r); });
+            const pById = new Map(pRows.map(rw => [rw.id, rw]));
+            posts = posts.map(p => {
+              const rw = pById.get(p.id);
+              if (!rw || !repMap.has(p.id)) return p;
+              const res = parseRaw(rw, repMap.get(p.id));
+              return res.isRoom ? p : res.post;
+            });
+            renderMain();
+          }).catch(() => {});
+        }
+
+        // Sync cross-device private messages in background (non-blocking)
         if (sbCaps.pmTable !== false) {
-          try {
-            const { data: pmRows, error: pmErr } = await sb.from('private_messages').select('*').order('created_at', { ascending: true }).limit(500);
+          sb.from('private_messages').select('*').order('created_at', { ascending: true }).limit(500).then(({ data: pmRows, error: pmErr }) => {
             if (pmErr && isMissingEndpoint(pmErr)) { sbCaps.pmTable = false; saveSbCaps(); }
             else if (Array.isArray(pmRows)) {
               const remotePms = pmRows.map(m => ({ id: m.id, roomId: m.room_id, threadId: m.thread_id, senderRole: m.sender_role, text: m.text, createdAt: m.created_at }));
@@ -1437,7 +1451,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
               privateChats = [...privateChats.filter(x => String(x.id).startsWith('pm-') && !remoteIds.has(x.id)), ...remotePms];
               saveJ(KEYS.chats, privateChats);
             }
-          } catch {}
+          }).catch(() => {});
         }
 
       } catch {}
