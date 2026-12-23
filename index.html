@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Minds by SITH" />
-  <link rel="manifest" id="pwaManifest" />
+  <link rel="manifest" href="./manifest.json" id="pwaManifest" />
   <title>Minds by SITH</title>
   <meta name="description" content="Minds by SITH — Rooms and anonymous posts." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -2990,11 +2990,11 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           }
         }
         if (compState.vid) {
-          const tooBigForRemote = compState.vid.blob && compState.vid.blob.size > 50 * 1024 * 1024;
+          const tooBigForRemote = compState.vid.blob && compState.vid.blob.size > 95 * 1024 * 1024;
           if (!tooBigForRemote) {
             videoUrl = await uploadMedia(compState.vid.blob, 'videos', compState.vid.ext);
           } else {
-            toast('Video is over 50 MB — saving locally. Cut shorter to upload online.', 'warn');
+            toast('Video is over 95 MB — saving locally. Cut shorter to upload online (Cloudinary free limit is 100 MB).', 'warn');
           }
           if (!videoUrl) {
             videoRef = await MediaStore.put('vid-' + Date.now() + '-' + Math.random().toString(36).slice(2,6), compState.vid.blob);
@@ -3056,7 +3056,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         revokeUrl(compState.vid?.preview);
         revokeUrl(compState.aud?.preview);
         clearDraftNow();
-        compState = { text: '', cwOpen: false, cwText: '', is24h: false, allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
+        compState = { text: '', cwOpen: false, cwText: '', is24h: false, allowDl: true, showMoreOpts: false, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
         closeModal();
         if (targetRoomId === 'minds') { nav = 'minds'; activeRoomId = null; }
         else { nav = 'rooms'; activeRoomId = targetRoomId; }
@@ -3739,7 +3739,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
         case 'pick-reply-media': {
           if (!requireAuth('attach media to comments')) break;
-          const safePid = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\"');
+          const safePid = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\\"');
           document.querySelector(`[data-reply-file="${safePid}"]`)?.click();
           break;
         }
@@ -4323,22 +4323,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       toast(willPin ? 'Post pinned to top' : 'Post unpinned');
     }
 
-    // Inline PWA Manifest (Add to Home Screen)
-    try {
-      const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23090b0f'/%3E%3Cpath d='M83 74 L138 102 C155 112 155 154 122 154 L70 154 C40 154 38 117 58 106' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M109 118 L54 90 C37 80 37 38 70 38 L122 38 C152 38 154 75 134 86' fill='none' stroke='%23fad000' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
-      const manifestObj = {
-        name: 'Minds by SITH',
-        short_name: 'Minds',
-        start_url: location.href.split('#')[0],
-        display: 'standalone',
-        background_color: '#090b0f',
-        theme_color: '#090b0f',
-        icons: [{ src: iconSvg, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
-      };
-      const mBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-      const mLink = document.getElementById('pwaManifest');
-      if (mLink) mLink.href = URL.createObjectURL(mBlob);
-    } catch {}
+    // Register Service Worker (./sw.js) for offline shell & faster repeat loads
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
