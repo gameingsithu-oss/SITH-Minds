@@ -1,0 +1,19 @@
+{
+  "name": "Minds by SITH",
+  "short_name": "Minds",
+  "description": "Rooms and anonymous posts — share thoughts, photos, videos and voice.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090b0f",
+  "theme_color": "#090b0f",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23090b0f'/%3E%3Cpath d='M83 74 L138 102 C155 112 155 154 122 154 L70 154 C40 154 38 117 58 106' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M109 118 L54 90 C37 80 37 38 70 38 L122 38 C152 38 154 75 134 86' fill='none' stroke='%23fad000' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
