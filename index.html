@@ -656,7 +656,7 @@
 
     const mindsAvatarHtml = (size = 'md') => {
       const cls = size === 'sm' ? 'w-6 h-6 rounded-lg' : size === 'lg' ? 'w-11 h-11 rounded-2xl' : 'w-9 h-9 rounded-xl';
-      return `<div class="${cls} bg-[var(--accent-soft)] border border-[var(--accent-border)] overflow-hidden shrink-0 flex items-center justify-center text-accent-label" title="Minds">${mindBrainSvg(size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-7 h-7' : 'w-5 h-5')}</div>`;
+      return `<div class="${cls} bg-[var(--accent-soft)] border border-[var(--accent-border)] overflow-hidden shrink-0 flex items-center justify-center text-accent-label" title="Minds">${greatBulbSvg(true, size === 'sm' ? 16 : size === 'lg' ? 28 : 22)}</div>`;
     };
 
     /* =====================================================================
@@ -782,6 +782,7 @@
       RX_S: '\u2063RX:', RX_E: ':RX\u2063',
       PR_S: '\u2063PR:', PR_E: ':PR\u2063',
       CM_S: '\u2063CM:', CM_E: ':CM\u2063',
+      SHR_S: '\u2063SHR:', SHR_E: ':SHR\u2063',
       OWN_S: '\u2063OWN:', OWN_E: ':OWN\u2063',
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
@@ -1296,7 +1297,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
       (rawReplies || []).forEach(r => {
         const rc = r.content || '';
-        if (rc.startsWith(TAGS.RPT_S) && rc.endsWith(TAGS.RPT_E)) return;
+        if ((rc.startsWith(TAGS.RPT_S) && rc.endsWith(TAGS.RPT_E)) || (rc.startsWith(TAGS.SHR_S) && rc.endsWith(TAGS.SHR_E))) return;
         if (rc.startsWith(TAGS.V_S) && rc.endsWith(TAGS.V_E)) {
           const idx = parseInt(rc.slice(TAGS.V_S.length, -TAGS.V_E.length), 10);
           if (!isNaN(idx) && pollVotes[idx] !== undefined) pollVotes[idx]++;
@@ -1983,8 +1984,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           ${isModal ? `<div class="space-y-1.5">
             <label class="text-xs font-bold text-dim uppercase tracking-wider">Post Destination</label>
             <div class="flex flex-wrap gap-1.5">
-              <button type="button" data-action="set-comp-room" data-room-id="minds" class="h-8 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${isMinds?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub border-[var(--border-subtle)]'}">${greatBulbSvg(isMinds, 16)}Minds (Anonymous)</button>
               ${unlockedList.map(rm => `<button type="button" data-action="set-comp-room" data-room-id="${esc(rm.id)}" class="h-8 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${targetRoomId===rm.id?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub border-[var(--border-subtle)]'}"><span class="w-4 h-4 rounded-full overflow-hidden">${roomAvatarImg(rm,'w-full h-full object-cover')}</span>${esc(rm.name)}</button>`).join('')}
+              <button type="button" data-action="set-comp-room" data-room-id="minds" class="h-8 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${isMinds?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub border-[var(--border-subtle)]'}">${greatBulbSvg(isMinds, 16)}Minds (Anonymous)</button>
             </div>
           </div>` : ''}
 
@@ -2828,8 +2829,13 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function openUploadModal(defaultRoomId) {
       if (!requireAuth('create and upload posts')) return;
-      composerTargetRoom = defaultRoomId || (activeRoomId && isRoomAdmin(activeRoomId) ? activeRoomId : 'minds');
-      showModal('Create & Upload', 'Share anonymously in Minds, or post to a room you own.', `<div id="modalComposerMount"></div>`, true);
+      const myRid = currentUser ? getUserPersonalRoomId() : null;
+      const owned = getAllRooms().filter(rm => isRoomAdmin(rm.id));
+      const preferred = (activeRoomId && isRoomAdmin(activeRoomId))
+        ? activeRoomId
+        : (myRid && getAllRooms().some(rm => rm.id === myRid) ? myRid : (owned[0]?.id || 'minds'));
+      composerTargetRoom = defaultRoomId || preferred;
+      showModal('Create & Upload', 'Post to your room, or tap Minds next to it to share anonymously.', `<div id="modalComposerMount"></div>`, true);
       renderComposerInto(document.getElementById('modalComposerMount'), composerTargetRoom, true);
     }
 
@@ -3720,7 +3726,29 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         case 'toggle-cw': if (revealedCws.has(pid)) revealedCws.delete(pid); else revealedCws.add(pid); renderMain(); break;
         case 'open-zen': openZen(pid); break;
         case 'copy-share': {
-          const url = `${location.origin}${location.pathname}?post=${encodeURIComponent(pid)}`;
+          const _sp = posts.find(x => x.id === pid);
+          window._shareRefs = window._shareRefs || {};
+          if (!window._shareRefs[pid]) {
+            window._shareRefs[pid] = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+          }
+          const shareRef = window._shareRefs[pid];
+          if (sb && pid && !String(pid).startsWith('local-')) {
+            window._sharedLogged = window._sharedLogged || new Set();
+            if (!window._sharedLogged.has(pid)) {
+              window._sharedLogged.add(pid);
+              const meta = {
+                event: 'share',
+                ref: shareRef,
+                name: currentUser ? getUserDisplayName() : 'Guest',
+                email: currentUser?.email || '',
+                isVideo: Boolean(_sp && (_sp.videoUrl || _sp.videoRef)),
+                roomId: _sp?.roomId || 'minds',
+                at: new Date().toISOString()
+              };
+              sb.from('replies').insert([{ post_id: pid, content: `${TAGS.SHR_S}${JSON.stringify(meta)}${TAGS.SHR_E}` }]).then(() => {}).catch(() => {});
+            }
+          }
+          const url = `${location.origin}${location.pathname}?post=${encodeURIComponent(pid)}&ref=${encodeURIComponent(shareRef)}`;
           const fallbackCopy = () => {
             try {
               const ta = document.createElement('textarea');
@@ -4130,7 +4158,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const p = posts.find(x => x.id === r.post_id);
           if (!p) return;
           const rc = r.content || '';
-          if (rc.startsWith(TAGS.RPT_S)) return;
+          if (rc.startsWith(TAGS.RPT_S) || rc.startsWith(TAGS.SHR_S)) return;
           if (rc.startsWith(TAGS.RX_S)) {
             if (!p.reactions) p.reactions = { great: 0 };
             p.reactions.great = (p.reactions.great || 0) + 1;
@@ -4310,25 +4338,117 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }, { passive: true });
     })();
 
+    function getUserPersonalRoomId() {
+      if (!currentUser?.id) return '';
+      return 'u-' + String(currentUser.id).replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 12);
+    }
+
+    async function ensureUserPersonalRoom() {
+      if (!currentUser?.id) return null;
+      if (window._ensuringPersonalRoom) return null;
+      const myRid = getUserPersonalRoomId();
+      if (!myRid) return null;
+      const existing = getAllRooms().find(r => r.id === myRid || (r.ownerUserId && r.ownerUserId === currentUser.id));
+      if (existing) {
+        if (!unlockedRoomIds.has(existing.id)) {
+          unlockedRoomIds.add(existing.id);
+          saveJ(KEYS.unlocked, [...unlockedRoomIds]);
+          renderAll();
+        }
+        return existing;
+      }
+      window._ensuringPersonalRoom = true;
+      try {
+        const gName = (getUserDisplayName() || 'My Room').slice(0, 32);
+        const gAvatar = getUserAvatar() || '';
+        const room = {
+          id: myRid,
+          name: gName,
+          desc: `${gName}'s room on Minds by SITH`,
+          moodLabel: 'CREATOR',
+          coverImage: '',
+          profileImage: gAvatar,
+          ownerUserId: currentUser.id,
+          isCustom: true
+        };
+        customRooms.push(room);
+        saveJ(KEYS.rooms, customRooms);
+        unlockedRoomIds.add(room.id); saveJ(KEYS.unlocked, [...unlockedRoomIds]);
+        followedRoomIds.add(room.id); saveJ(KEYS.followed, [...followedRoomIds]);
+        if (sb) {
+          let synced = false;
+          try {
+            if (sbCaps.roomsTable !== false) {
+              const basicPayload = {
+                id: room.id,
+                name: room.name,
+                icon: room.profileImage,
+                cover_image: room.coverImage,
+                description: room.desc,
+                mood_label: room.moodLabel,
+                is_custom: true
+              };
+              const { error } = await sb.from('rooms').insert([basicPayload]);
+              if (!error) synced = true;
+              else if (isMissingEndpoint(error)) { sbCaps.roomsTable = false; saveSbCaps(); }
+            }
+            if (!synced) {
+              await sb.from('posts').insert([{ content: `${TAGS.RD_S}${JSON.stringify(room)}${TAGS.RD_E}` }]);
+            }
+          } catch {}
+        }
+        renderAll();
+        toast(`Your room "${gName}" is ready!`);
+        return room;
+      } finally {
+        window._ensuringPersonalRoom = false;
+      }
+    }
+
     // Boot & Official Google Auth Session Listener
+    let _bootFetched = false;
     if (sb && sb.auth) {
       sb.auth.getSession().then(({ data }) => {
         currentUser = data?.session?.user || null;
         authChecked = true;
+        if (currentUser && _bootFetched) ensureUserPersonalRoom();
         renderAll();
       }).catch(() => { authChecked = true; });
       sb.auth.onAuthStateChange((_event, session) => {
         currentUser = session?.user || null;
         authChecked = true;
+        if (currentUser && _bootFetched) ensureUserPersonalRoom();
         renderAll();
       });
     }
     renderAll();
     MediaStore.hydratePosts(posts).then((changed) => { if (changed) renderMain(); });
     fetchAll().then(() => {
+      _bootFetched = true;
+      if (currentUser) ensureUserPersonalRoom();
       const params = new URLSearchParams(location.search);
       const pid = params.get('post');
       const qRoom = params.get('room');
+      const refCode = (params.get('ref') || '').trim();
+      if (pid && refCode && sb && !String(pid).startsWith('local-') && posts.some(x => x.id === pid)) {
+        const seenKey = `mbs_ref_seen_${pid}_${refCode}`;
+        let alreadySeen = false;
+        try { alreadySeen = sessionStorage.getItem(seenKey) === '1'; } catch {}
+        if (!alreadySeen) {
+          try { sessionStorage.setItem(seenKey, '1'); } catch {}
+          const _op = posts.find(x => x.id === pid);
+          const openMeta = {
+            event: 'open',
+            ref: refCode.slice(0, 32),
+            name: currentUser ? getUserDisplayName() : 'Guest',
+            email: currentUser?.email || '',
+            isVideo: Boolean(_op && (_op.videoUrl || _op.videoRef)),
+            roomId: _op?.roomId || 'minds',
+            at: new Date().toISOString()
+          };
+          sb.from('replies').insert([{ post_id: pid, content: `${TAGS.SHR_S}${JSON.stringify(openMeta)}${TAGS.SHR_E}` }]).then(() => {}).catch(() => {});
+        }
+      }
       if (pid && posts.some(x => x.id === pid)) jumpPost(pid);
       else if (qRoom && getAllRooms().some(r => r.id === qRoom)) enterRoom(qRoom);
     });
