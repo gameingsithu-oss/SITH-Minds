@@ -851,7 +851,8 @@
       OWN_S: '\u2063OWN:', OWN_E: ':OWN\u2063',
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
-      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063'
+      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063',
+      EXP_S: '\u2063EXP:', EXP_E: ':EXP\u2063'
     };
 
     const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
@@ -948,9 +949,13 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
     let isLight = safeGet(KEYS.theme) === 'light';
-    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: true });
+    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: true, videoQuality: 'auto' });
     if (prefs.feedMode !== 'scroll' && prefs.feedMode !== 'snap') prefs.feedMode = 'snap';
     if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = true;
+    if (!['auto', '1080', '720', '360'].includes(prefs.videoQuality)) prefs.videoQuality = 'auto';
+    if (typeof prefs.videoVolume !== 'number' || !isFinite(prefs.videoVolume)) prefs.videoVolume = 1;
+    prefs.videoVolume = Math.max(0, Math.min(1, prefs.videoVolume));
+    let openQualityMenuVidId = null;
     let pinnedPostIds = new Set(loadJ(KEYS.pinned, []));
     let loadedPhotoIds = new Set();
     let deferredInstallPrompt = null;
@@ -1062,7 +1067,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       text: typeof savedDraft.text === 'string' ? savedDraft.text : '',
       cwOpen: Boolean(savedDraft.cwOpen),
       cwText: typeof savedDraft.cwText === 'string' ? savedDraft.cwText : '',
-      is24h: false, allowDl: true, showMoreOpts: false,
+      is24h: false, expiryChoice: 'never', expiryCustom: '', allowDl: true, showMoreOpts: false,
       pollMode: 'none', pollOpts: ['', ''],
       img: null, vid: null, aud: null, rawAud: null,
       voiceMask: 'deep', recording: false, recSec: 0
@@ -1336,13 +1341,16 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           ? `${TAGS.D_S}${JSON.stringify(meta.pollOptions.slice(0, 2))}${TAGS.D_E}`
           : `${TAGS.P_S}${JSON.stringify(meta.pollOptions.slice(0, 4))}${TAGS.P_E}`;
       }
-      if (meta.is24h || meta.expiresAtMs) packed += TAGS.TTL;
+      if (meta.expiresAtMs && isFinite(meta.expiresAtMs) && meta.expiresAtMs > 0) packed += `${TAGS.EXP_S}${Math.round(meta.expiresAtMs)}${TAGS.EXP_E}`;
+      else if (meta.is24h) packed += TAGS.TTL;
       return packed;
     }
 
     function parseRaw(raw, rawReplies) {
       let c = (raw.content || '').split(TAGS.TTL).join('');
       const hasMarker = (raw.content || '').includes(TAGS.TTL);
+      const expRes = extractTag(c, TAGS.EXP_S, TAGS.EXP_E); c = expRes.rest;
+      const customExpMs = expRes.val ? Number(expRes.val) : NaN;
       const rd = extractTag(c, TAGS.RD_S, TAGS.RD_E);
       if (rd.val) { try { const obj = JSON.parse(rd.val); if (obj?.id && obj?.name) return { isRoom: true, created_at: raw.created_at, room: obj }; } catch {} }
       const aud = extractTag(c, TAGS.A_S, TAGS.A_E); c = aud.rest;
@@ -1390,7 +1398,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           views: raw.views || 0,
           reports: raw.reports || 0,
           status: (raw.status === 'removed' ? 'removed' : (raw.status === 'review' || (raw.reports || 0) >= 5) ? 'review' : 'active'),
-          expiresAtMs: raw.expires_at ? new Date(raw.expires_at).getTime() : (hasMarker ? new Date(raw.created_at).getTime() + 86400000 : null),
+          expiresAtMs: raw.expires_at ? new Date(raw.expires_at).getTime() : (isFinite(customExpMs) && customExpMs > 0 ? customExpMs : (hasMarker ? new Date(raw.created_at).getTime() + 86400000 : null)),
           created_at: raw.created_at,
           edited_at: raw.edited_at || null,
           postedAsOwner: Boolean(raw.posted_as_owner) || own.val === '1',
@@ -1522,13 +1530,79 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
     }
 
-    function optimizeCloudinaryVideoUrl(url) {
+    function stripCloudinaryVideoTransform(url) {
       if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return url;
-      const saveData = Boolean(prefs && prefs.dataSaver);
-      const isCellular = Boolean(navigator.connection && (navigator.connection.saveData || navigator.connection.type === 'cellular' || /2g|3g/.test(navigator.connection.effectiveType || '')));
-      if (!saveData && !isCellular) return url; // Original quality on Wi-Fi when Data Saver is OFF
-      if (/\/video\/upload\/[^/]*(q_auto|vc_auto|f_mp4|f_auto|w_854|w_640|so_0)/.test(url)) return url;
-      return url.replace('/video/upload/', '/video/upload/w_640,c_limit,q_auto:good,vc_auto,f_auto:video/');
+      return url.replace(/\/video\/upload\/(?:[^/]*(?:w_\d+|c_limit|q_auto|vc_auto|f_auto|f_mp4)[^/]*)\//, '/video/upload/');
+    }
+
+    function resolveAutoVideoTier() {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn) {
+        const eff = String(conn.effectiveType || '').toLowerCase();
+        const dl = Number(conn.downlink || 0);
+        if (conn.saveData || eff === 'slow-2g' || eff === '2g' || eff === '3g' || (dl > 0 && dl < 1.5)) return '360';
+        if (eff === '4g' && dl >= 5 && !(prefs && prefs.dataSaver)) return '720';
+      }
+      return 'auto-default'; // Crisp 640p VP9/AV1 default when speed API is unavailable (e.g. iOS Safari)
+    }
+
+    function optimizeCloudinaryVideoUrl(url, forceTier) {
+      if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return url;
+      if (/\/video\/upload\/[^/]*so_0/.test(url)) return url; // Leave poster URLs untouched
+      const clean = stripCloudinaryVideoTransform(url);
+      const selected = forceTier || (prefs && prefs.videoQuality) || 'auto';
+      const tier = selected === 'auto' ? resolveAutoVideoTier() : selected;
+      let tx = 'w_640,c_limit,q_auto:good,vc_auto,f_auto:video';
+      if (tier === '1080') tx = 'w_1080,c_limit,q_auto:good,vc_auto,f_auto:video';
+      else if (tier === '720') tx = 'w_720,c_limit,q_auto:good,vc_auto,f_auto:video';
+      else if (tier === '360') tx = 'w_480,c_limit,q_auto:eco,vc_auto,f_auto:video';
+      return clean.replace('/video/upload/', `/video/upload/${tx}/`);
+    }
+
+    function applyVideoQualitySelection(q, triggerVidId) {
+      if (!['auto', '1080', '720', '360'].includes(q)) return;
+      prefs.videoQuality = q;
+      saveJ(KEYS.prefs, prefs);
+      openQualityMenuVidId = null;
+
+      // Close all open quality menus & refresh active states cleanly without interrupting playback
+      document.querySelectorAll('[data-quality-menu]').forEach(m => m.classList.add('hidden'));
+      document.querySelectorAll('[data-quality-badge-label]').forEach(el => {
+        el.textContent = q === 'auto' ? '' : `${q}p`;
+        el.classList.toggle('hidden', q === 'auto');
+      });
+      document.querySelectorAll('[data-action="set-video-quality"]').forEach(btn => {
+        const isOn = btn.dataset.quality === q;
+        btn.classList.toggle('text-[#fad000]', isOn);
+        btn.classList.toggle('bg-white/10', isOn);
+        btn.classList.toggle('text-white/90', !isOn);
+        const ck = btn.querySelector('[data-q-check]');
+        if (ck) ck.classList.toggle('hidden', !isOn);
+      });
+
+      // Seamlessly swap src on videos preserving currentTime & play/pause state
+      document.querySelectorAll('video[data-feed-video="1"]').forEach(v => {
+        const raw = v.dataset.rawVideoSrc || v.dataset.videoSrc || v.getAttribute('src') || '';
+        if (!raw || !raw.includes('res.cloudinary.com')) return;
+        const nextUrl = optimizeCloudinaryVideoUrl(raw, q);
+        v.dataset.videoSrc = nextUrl;
+        const currentAttr = v.getAttribute('src') || '';
+        if (currentAttr && currentAttr !== nextUrl) {
+          const t = v.currentTime || 0;
+          const wasPlaying = !v.paused && !v.ended;
+          v.src = nextUrl;
+          const restore = () => {
+            v.removeEventListener('loadedmetadata', restore);
+            try { if (t > 0 && isFinite(v.duration)) v.currentTime = Math.min(t, Math.max(0, v.duration - 0.1)); } catch {}
+            if (wasPlaying) playVideoSafely(v);
+          };
+          v.addEventListener('loadedmetadata', restore);
+          v.load();
+        }
+      });
+
+      const labelMap = { auto: 'Auto (Speed / 640p)', '1080': '1080p', '720': '720p', '360': '360p (Low Data)' };
+      toast(`Video quality: ${labelMap[q] || q}`);
     }
 
     function optimizeCloudinaryPhotoUrl(url, maxW) {
@@ -2114,7 +2188,18 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <button type="button" data-action="start-mic" class="h-9 px-3 rounded-xl surface-elevated hover:text-rose-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('mic','w-4 h-4')}<span>Voice</span></button>
             <button type="button" data-action="comp-mode-poll" class="h-9 px-3 rounded-xl surface-elevated hover:text-accent-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('barChart','w-4 h-4')}<span>Poll</span></button>
             <button type="button" data-action="comp-mode-duel" class="h-9 px-3 rounded-xl surface-elevated hover:text-orange-400 flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('swords','w-4 h-4')}<span>This or That</span></button>
-            <button type="button" data-action="comp-toggle-24h" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.is24h?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-sub'}">24h Only</button>
+            <label class="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold ${(compState.expiryChoice && compState.expiryChoice !== 'never') ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] text-sub'}">
+              ${ic('clock','w-3.5 h-3.5')}
+              <select id="compExpirySelect" aria-label="Auto-delete timer" class="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer">
+                <option value="never" ${(compState.expiryChoice||'never')==='never'?'selected':''} class="bg-[#11141b] text-white">Keep forever</option>
+                <option value="24h" ${compState.expiryChoice==='24h'?'selected':''} class="bg-[#11141b] text-white">Delete in 24h</option>
+                <option value="3d" ${compState.expiryChoice==='3d'?'selected':''} class="bg-[#11141b] text-white">Delete in 3 days</option>
+                <option value="7d" ${compState.expiryChoice==='7d'?'selected':''} class="bg-[#11141b] text-white">Delete in 7 days</option>
+                <option value="30d" ${compState.expiryChoice==='30d'?'selected':''} class="bg-[#11141b] text-white">Delete in 30 days</option>
+                <option value="custom" ${compState.expiryChoice==='custom'?'selected':''} class="bg-[#11141b] text-white">Custom date…</option>
+              </select>
+            </label>
+            ${compState.expiryChoice==='custom' ? `<input id="compExpiryCustom" type="datetime-local" value="${esc(compState.expiryCustom||'')}" aria-label="Custom expiry date" class="h-9 px-2.5 rounded-xl surface-elevated border border-[var(--accent)] text-xs text-main focus:outline-none" />` : ''}
             <button type="button" data-action="comp-toggle-cw" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.cwOpen?'border-amber-500/60 bg-amber-500/10 text-amber-label':'border-[var(--border-subtle)] text-sub'}">Warning</button>
           </div>` : ''}
 
@@ -2153,6 +2238,16 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
       const cw = mountEl.querySelector('#cwInput');
       if (cw) cw.oninput = (e) => { compState.cwText = e.target.value; saveDraftNow(); };
+      const expSel = document.getElementById('compExpirySelect');
+      if (expSel) expSel.onchange = (e) => {
+        compState.expiryChoice = e.target.value;
+        compState.is24h = (e.target.value === '24h');
+        refreshActiveComposer();
+      };
+      const expCust = document.getElementById('compExpiryCustom');
+      if (expCust) expCust.onchange = (e) => {
+        compState.expiryCustom = e.target.value;
+      };
       mountEl.querySelectorAll('[data-poll-idx]').forEach(el => {
         el.oninput = (e) => { compState.pollOpts[Number(el.dataset.pollIdx)] = e.target.value; };
       });
@@ -2507,13 +2602,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
             ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" decoding="async" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
 
-            ${videoSrc ? (() => { const _poster = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace(/\/video\/upload\/(w_854|w_640)[^/]*\//, '/video/upload/').replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto:eco,w_540/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
-              <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" ${_poster ? `poster="${esc(_poster)}"` : ''} loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
+            ${videoSrc ? (() => { const _rawV = resolveMediaSrc(p.videoUrl, p.videoRef); const _isCldV = typeof _rawV === 'string' && _rawV.includes('res.cloudinary.com') && _rawV.includes('/video/upload/'); const _poster = _isCldV ? stripCloudinaryVideoTransform(_rawV).replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto:eco,w_540/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; const _vq = (prefs && prefs.videoQuality) || 'auto'; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
+              <video id="${vidId}" data-feed-video="1" data-raw-video-src="${esc(_rawV)}" data-video-src="${esc(videoSrc)}" ${_poster ? `poster="${esc(_poster)}"` : ''} playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
               <button type="button" data-action="toggle-video-play" data-post-id="${esc(p.id)}" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
                 <span data-play-badge="${vidId}" class="w-16 h-16 rounded-full bg-black/60 backdrop-blur-sm border border-white/25 text-white flex items-center justify-center shadow-xl transition group-hover:scale-105">${ic('play','w-7 h-7 ml-0.5')}</span>
-              </button>
-              <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="video-ctrl-btn absolute top-3 right-3 z-10 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
-                ${ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4')}
               </button>
               <div data-speed-badge="${vidId}" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-[#fad000] text-[#090b0f] text-xs font-extrabold shadow-lg tracking-wide">2× Speed »</div>
               <div data-seek-flash-left="${vidId}" class="hidden pointer-events-none absolute inset-y-0 left-0 w-1/2 z-20 flex items-center justify-center bg-white/10 rounded-r-full transition-opacity">
@@ -2521,6 +2613,28 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
               </div>
               <div data-seek-flash-right="${vidId}" class="hidden pointer-events-none absolute inset-y-0 right-0 w-1/2 z-20 flex items-center justify-center bg-white/10 rounded-l-full transition-opacity">
                 <span class="px-3.5 py-2 rounded-full bg-black/75 border border-[#fad000]/60 text-[#fad000] text-sm font-extrabold shadow-lg">+5s »</span>
+              </div>
+              <button type="button" data-action="toggle-video-quality-menu" data-video-id="${vidId}" aria-label="Video options" title="Sound & Quality" class="video-ctrl-btn absolute bottom-3 left-3 z-20 h-8 min-w-[32px] px-2 rounded-full flex items-center justify-center gap-1 cursor-pointer transition">
+                <span class="text-sm font-black leading-none tracking-tighter">⋯</span>
+                <span data-quality-badge-label class="${(!_isCldV || _vq==='auto')?'hidden':''} text-[10px] font-extrabold text-[#fad000]">${_vq==='auto'?'':`${_vq}p`}</span>
+              </button>
+              <div data-quality-menu="${vidId}" class="${openQualityMenuVidId===vidId?'':'hidden'} absolute bottom-12 left-3 z-30 min-w-[172px] rounded-xl bg-[#11141b]/95 border border-white/15 backdrop-blur-md p-2 shadow-2xl space-y-1.5">
+                <div class="space-y-1 pb-1.5 ${_isCldV ? 'border-b border-white/10' : ''}">
+                  <div class="px-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-white/50">
+                    <span>Sound</span>
+                    <span data-video-vol-label class="font-mono-code text-[#fad000]">${videosMuted ? 'Muted' : `${Math.round((prefs.videoVolume ?? 1) * 100)}%`}</span>
+                  </div>
+                  <div class="px-1 flex items-center gap-2">
+                    <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer transition">
+                      ${ic(videosMuted ? 'volX' : 'volOn', 'w-3.5 h-3.5')}
+                    </button>
+                    <input type="range" min="0" max="100" step="5" value="${videosMuted ? 0 : Math.round((prefs.videoVolume ?? 1) * 100)}" data-video-vol-slider="1" aria-label="Video volume" class="w-full h-1.5 accent-[#fad000] cursor-pointer" />
+                  </div>
+                </div>
+                ${_isCldV ? `<div class="space-y-0.5">
+                  <div class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/50">Quality</div>
+                  ${[['auto','Auto','Speed / 640p'],['1080','1080p','Full HD'],['720','720p','HD'],['360','360p','Low Data']].map(([val,lbl,sub]) => `<button type="button" data-action="set-video-quality" data-quality="${val}" data-video-id="${vidId}" class="w-full px-2 py-1.5 rounded-lg flex items-center justify-between gap-2 text-left text-xs font-bold cursor-pointer transition hover:bg-white/10 ${_vq===val?'text-[#fad000] bg-white/10':'text-white/90'}"><span>${lbl} <span class="text-[10px] font-normal opacity-60">${sub}</span></span><span data-q-check class="${_vq===val?'':'hidden'} text-[#fad000] text-[11px]">✓</span></button>`).join('')}
+                </div>` : ''}
               </div>
               <button type="button" data-action="open-video-fullscreen" data-video-id="${vidId}" aria-label="Fullscreen" title="Fullscreen" class="video-ctrl-btn absolute bottom-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic('max2', 'w-3.5 h-3.5')}
@@ -3068,7 +3182,20 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           videoUrl: videoRef ? null : videoUrl,
           pollOptions: opts,
           pollMode: compState.pollMode === 'duel' ? 'duel' : 'poll',
-          is24h: compState.is24h
+          is24h: compState.expiryChoice === '24h' || compState.is24h,
+          expiresAtMs: (() => {
+            const ch = compState.expiryChoice || (compState.is24h ? '24h' : 'never');
+            const now = Date.now();
+            if (ch === '24h') return now + 86400000;
+            if (ch === '3d') return now + 3 * 86400000;
+            if (ch === '7d') return now + 7 * 86400000;
+            if (ch === '30d') return now + 30 * 86400000;
+            if (ch === 'custom' && compState.expiryCustom) {
+              const ms = new Date(compState.expiryCustom).getTime();
+              if (isFinite(ms) && ms > now) return ms;
+            }
+            return null;
+          })()
         });
 
         const legacyMedia = videoUrl ? `${videoUrl}#sith-video` : (photoUrl || (audioUrl ? `${audioUrl}#sith-audio` : null));
@@ -3091,7 +3218,19 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             pollOptions: opts, pollMode: compState.pollMode === 'duel' ? 'duel' : 'poll',
             pollVotes: opts ? new Array(opts.length).fill(0) : [],
             reactions: { great: 0 }, views: 1, reports: 0, status: 'active',
-            expiresAtMs: compState.is24h ? Date.now() + 86400000 : null,
+            expiresAtMs: (() => {
+              const ch = compState.expiryChoice || (compState.is24h ? '24h' : 'never');
+              const now = Date.now();
+              if (ch === '24h') return now + 86400000;
+              if (ch === '3d') return now + 3 * 86400000;
+              if (ch === '7d') return now + 7 * 86400000;
+              if (ch === '30d') return now + 30 * 86400000;
+              if (ch === 'custom' && compState.expiryCustom) {
+                const ms = new Date(compState.expiryCustom).getTime();
+                if (isFinite(ms) && ms > now) return ms;
+              }
+              return null;
+            })(),
             created_at: new Date().toISOString(), postedAsOwner, allowDownload: true, replies: []
           };
         }
@@ -3104,7 +3243,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         revokeUrl(compState.vid?.preview);
         revokeUrl(compState.aud?.preview);
         clearDraftNow();
-        compState = { text: '', cwOpen: false, cwText: '', is24h: false, allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
+        compState = { text: '', cwOpen: false, cwText: '', is24h: false, expiryChoice: 'never', expiryCustom: '', allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
         closeModal();
         if (targetRoomId === 'minds') { nav = 'minds'; activeRoomId = null; }
         else { nav = 'rooms'; activeRoomId = targetRoomId; }
@@ -3956,12 +4095,21 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           if (!v) break;
           const now = Date.now();
           const key = 'vid:' + (pid || v.id);
-          if (window._lastMediaTapKey === key && (now - (window._lastMediaTapAt || 0)) < 300) {
-            clearTimeout(window._singleTapTimer);
-            window._lastMediaTapKey = '';
+          const sameBurst = (window._vidTapKey === key && (now - (window._vidTapAt || 0)) < 360);
+          window._vidTapKey = key;
+          window._vidTapAt = now;
+          window._vidTapCount = sameBurst ? ((window._vidTapCount || 0) + 1) : 1;
+          clearTimeout(window._singleTapTimer);
+
+          const tapClientX = e.clientX;
+          const tapCount = window._vidTapCount;
+          if (tapCount >= 3) {
+            // Triple tap: skip -5s (left half) or +5s (right half)
+            window._vidTapCount = 0;
+            window._vidTapKey = '';
             ensureVideoSrc(v);
             const rect = actEl.getBoundingClientRect();
-            const isLeftHalf = (e.clientX - rect.left) < (rect.width / 2);
+            const isLeftHalf = (tapClientX - rect.left) < (rect.width / 2);
             const delta = isLeftHalf ? -5 : 5;
             const maxT = (isFinite(v.duration) && v.duration > 0) ? v.duration : ((v.currentTime || 0) + 10);
             try { v.currentTime = Math.max(0, Math.min(maxT, (v.currentTime || 0) + delta)); } catch {}
@@ -3974,21 +4122,47 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             }
             break;
           }
-          window._lastMediaTapKey = key;
-          window._lastMediaTapAt = now;
-          clearTimeout(window._singleTapTimer);
+
           window._singleTapTimer = setTimeout(() => {
-            v.dataset.userLoaded = '1';
-            ensureVideoSrc(v);
-            if (v.paused) {
-              v.dataset.userPaused = '0';
-              playVideoSafely(v);
-            } else {
-              v.dataset.userPaused = '1';
-              v.pause();
-              updatePlayBadge(v.id, true);
+            const finalCount = window._vidTapCount;
+            window._vidTapCount = 0;
+            window._vidTapKey = '';
+            if (finalCount === 2) {
+              // Double tap: Like (Great) with glowing bulb burst
+              triggerDoubleTapGreat(pid, actEl.closest('[data-dt-post]'));
+            } else if (finalCount === 1) {
+              // Single tap: Play / Pause
+              v.dataset.userLoaded = '1';
+              ensureVideoSrc(v);
+              if (v.paused) {
+                v.dataset.userPaused = '0';
+                playVideoSafely(v);
+              } else {
+                v.dataset.userPaused = '1';
+                v.pause();
+                updatePlayBadge(v.id, true);
+              }
             }
-          }, 240);
+          }, 300);
+          break;
+        }
+        case 'toggle-video-quality-menu': {
+          e.stopPropagation();
+          const vidId = actEl.dataset.videoId;
+          const menu = document.querySelector(`[data-quality-menu="${vidId}"]`);
+          const wasOpen = menu && !menu.classList.contains('hidden');
+          document.querySelectorAll('[data-quality-menu]').forEach(m => m.classList.add('hidden'));
+          if (menu && !wasOpen) {
+            menu.classList.remove('hidden');
+            openQualityMenuVidId = vidId;
+          } else {
+            openQualityMenuVidId = null;
+          }
+          break;
+        }
+        case 'set-video-quality': {
+          e.stopPropagation();
+          applyVideoQualitySelection(actEl.dataset.quality, actEl.dataset.videoId);
           break;
         }
         case 'open-video-fullscreen': {
@@ -4629,6 +4803,54 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           activeBadge = null;
         }
       }
+
+      document.addEventListener('ended', (e) => {
+        const v = e.target;
+        if (!v || v.tagName !== 'VIDEO' || v.dataset.feedVideo !== '1') return;
+        const art = v.closest('article[data-post-id]');
+        if (!art) return;
+        let next = art.nextElementSibling;
+        while (next && !(next.tagName === 'ARTICLE' && next.hasAttribute('data-post-id'))) {
+          next = next.nextElementSibling;
+        }
+        if (next) {
+          setTimeout(() => {
+            next.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 180);
+        }
+      }, true);
+
+      function syncVideoVolumeUI() {
+        const pct = videosMuted ? 0 : Math.round((prefs.videoVolume ?? 1) * 100);
+        document.querySelectorAll('[data-video-vol-slider]').forEach(s => { if (Number(s.value) !== pct) s.value = String(pct); });
+        document.querySelectorAll('[data-video-vol-label]').forEach(l => { l.textContent = videosMuted ? 'Muted' : `${pct}%`; });
+        document.querySelectorAll('video[data-feed-video="1"]').forEach(v => {
+          try { v.volume = Math.max(0, Math.min(1, prefs.videoVolume ?? 1)); v.muted = videosMuted; } catch {}
+        });
+      }
+
+      document.addEventListener('input', (e) => {
+        const s = e.target.closest('[data-video-vol-slider]');
+        if (!s) return;
+        e.stopPropagation();
+        const val = Math.max(0, Math.min(100, Number(s.value) || 0));
+        prefs.videoVolume = val / 100;
+        videosMuted = (val === 0);
+        safeSet(KEYS.vidMuted, String(videosMuted));
+        saveJ(KEYS.prefs, prefs);
+        syncVideoVolumeUI();
+        document.querySelectorAll('[data-action="toggle-video-mute"]').forEach(btn => {
+          btn.setAttribute('aria-label', videosMuted ? 'Unmute' : 'Mute');
+          btn.innerHTML = ic(videosMuted ? 'volX' : 'volOn', 'w-3.5 h-3.5');
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-quality-menu]') && !e.target.closest('[data-action="toggle-video-quality-menu"]')) {
+          document.querySelectorAll('[data-quality-menu]').forEach(m => m.classList.add('hidden'));
+          openQualityMenuVidId = null;
+        }
+      });
 
       document.addEventListener('pointerdown', (e) => {
         const btn = e.target.closest('[data-action="toggle-video-play"]');
