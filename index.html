@@ -1812,14 +1812,113 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       });
     }
 
+    const OFFLINE_VID_CACHE = 'minds-offline-videos-v1';
+    const OFFLINE_VID_META_KEY = 'sith_minds_offline_vid_meta_v1';
+    const OFFLINE_VID_TTL_MS = 24 * 60 * 60 * 1000; // Auto-delete cached offline videos after 1 day
+    const _offlineCachingSet = new Set();
+    const _offlineBlobUrlMap = new Map();
+
+    function loadOfflineVidMeta() {
+      try { return JSON.parse(localStorage.getItem(OFFLINE_VID_META_KEY) || '{}') || {}; } catch { return {}; }
+    }
+    function saveOfflineVidMeta(m) {
+      try { localStorage.setItem(OFFLINE_VID_META_KEY, JSON.stringify(m)); } catch {}
+    }
+
+    async function cleanupExpiredOfflineVideos() {
+      if (!('caches' in window)) return;
+      try {
+        const meta = loadOfflineVidMeta();
+        const now = Date.now();
+        const cache = await caches.open(OFFLINE_VID_CACHE);
+        let changed = false;
+        for (const [url, ts] of Object.entries(meta)) {
+          if (!ts || (now - Number(ts)) > OFFLINE_VID_TTL_MS) {
+            await cache.delete(url).catch(() => {});
+            const oldBlob = _offlineBlobUrlMap.get(url);
+            if (oldBlob) { try { URL.revokeObjectURL(oldBlob); } catch {} _offlineBlobUrlMap.delete(url); }
+            delete meta[url];
+            changed = true;
+          }
+        }
+        if (changed) saveOfflineVidMeta(meta);
+      } catch {}
+    }
+
+    async function getOfflineVideoBlobUrl(url) {
+      if (!url || !/^https?:\/\//i.test(url) || !('caches' in window)) return null;
+      if (_offlineBlobUrlMap.has(url)) return _offlineBlobUrlMap.get(url);
+      try {
+        const meta = loadOfflineVidMeta();
+        const ts = Number(meta[url] || 0);
+        if (!ts || (Date.now() - ts) > OFFLINE_VID_TTL_MS) return null;
+        const cache = await caches.open(OFFLINE_VID_CACHE);
+        const res = await cache.match(url);
+        if (!res) return null;
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) return null;
+        const bUrl = URL.createObjectURL(blob);
+        _offlineBlobUrlMap.set(url, bUrl);
+        return bUrl;
+      } catch { return null; }
+    }
+
+    async function cacheVideoForOffline(url) {
+      if (!url || !/^https?:\/\//i.test(url) || !('caches' in window) || !navigator.onLine) return;
+      if (_offlineCachingSet.has(url)) return;
+      try {
+        const meta = loadOfflineVidMeta();
+        const ts = Number(meta[url] || 0);
+        if (ts && (Date.now() - ts) <= OFFLINE_VID_TTL_MS) return; // Already cached & fresh (<24h)
+        _offlineCachingSet.add(url);
+        if (navigator.storage && typeof navigator.storage.persist === 'function') {
+          navigator.storage.persist().catch(() => {});
+        }
+        const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+        if (!res || !res.ok) return;
+        const cache = await caches.open(OFFLINE_VID_CACHE);
+        await cache.put(url, res.clone());
+        meta[url] = Date.now();
+        saveOfflineVidMeta(meta);
+      } catch {
+        // Silently ignore quota full / CORS / network errors so playback & uploads are never affected
+      } finally {
+        _offlineCachingSet.delete(url);
+      }
+    }
+
     function ensureVideoSrc(vid) {
       if (!vid) return;
       const lazySrc = vid.getAttribute('data-video-src');
-      if (lazySrc && !vid.getAttribute('src')) {
-        vid.setAttribute('src', lazySrc);
-        vid.load();
+      if (!lazySrc) return;
+      if (!vid.dataset.offlineBound) {
+        vid.dataset.offlineBound = '1';
+        vid.addEventListener('playing', () => {
+          const rawUrl = vid.getAttribute('data-video-src');
+          if (rawUrl && /^https?:\/\//i.test(rawUrl)) cacheVideoForOffline(rawUrl);
+        });
       }
+      if (vid.getAttribute('src')) return;
+      // Check cached offline copy first (0 MB mobile data, works completely offline)
+      getOfflineVideoBlobUrl(lazySrc).then(bUrl => {
+        if (bUrl && !vid.getAttribute('src')) {
+          vid.setAttribute('src', bUrl);
+          vid.load();
+        } else if (!vid.getAttribute('src')) {
+          vid.setAttribute('src', lazySrc);
+          vid.load();
+        }
+      }).catch(() => {
+        if (!vid.getAttribute('src')) {
+          vid.setAttribute('src', lazySrc);
+          vid.load();
+        }
+      });
     }
+
+    // Run 1-day auto-cleanup on load & every 30 minutes
+    cleanupExpiredOfflineVideos();
+    setInterval(cleanupExpiredOfflineVideos, 30 * 60 * 1000);
 
     function updatePlayBadge(vidId, paused) {
       if (!vidId) return;
@@ -1829,17 +1928,40 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function playVideoSafely(vid) {
       if (!vid) return;
-      ensureVideoSrc(vid);
-      pauseAllOtherVideos(vid);
-      vid.muted = videosMuted;
-      const p = vid.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          vid.muted = true;
-          vid.play().catch(() => { updatePlayBadge(vid.id, true); });
-        });
+      const runPlay = () => {
+        pauseAllOtherVideos(vid);
+        try { vid.volume = Math.max(0, Math.min(1, prefs.videoVolume ?? 1)); } catch {}
+        vid.muted = videosMuted;
+        const p = vid.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            vid.muted = true;
+            vid.play().catch(() => { updatePlayBadge(vid.id, true); });
+          });
+        }
+        updatePlayBadge(vid.id, false);
+      };
+      if (vid.getAttribute('src')) {
+        ensureVideoSrc(vid);
+        runPlay();
+        return;
       }
-      updatePlayBadge(vid.id, false);
+      const lazySrc = vid.getAttribute('data-video-src');
+      if (!lazySrc) return;
+      ensureVideoSrc(vid);
+      getOfflineVideoBlobUrl(lazySrc).then(bUrl => {
+        if (!vid.getAttribute('src')) {
+          vid.setAttribute('src', bUrl || lazySrc);
+          vid.load();
+        }
+        runPlay();
+      }).catch(() => {
+        if (!vid.getAttribute('src')) {
+          vid.setAttribute('src', lazySrc);
+          vid.load();
+        }
+        runPlay();
+      });
     }
 
     function syncActiveFeedVideo() {
