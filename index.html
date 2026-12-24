@@ -1198,6 +1198,20 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           } catch { resolve(null); }
         });
       },
+      async getBlob(ref) {
+        if (!isIdbRef(ref)) return null;
+        const db = await this.open();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const id = ref.slice(4);
+            const tx = db.transaction('blobs', 'readonly');
+            const req = tx.objectStore('blobs').get(id);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch { resolve(null); }
+        });
+      },
       async del(ref) {
         if (!isIdbRef(ref)) return;
         const cached = this.cache.get(ref);
@@ -1920,6 +1934,82 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     cleanupExpiredOfflineVideos();
     setInterval(cleanupExpiredOfflineVideos, 30 * 60 * 1000);
 
+    let _syncingPending = false;
+    async function syncPendingLocalPosts() {
+      if (_syncingPending || !navigator.onLine || !sb) return;
+      const pending = posts.filter(p => String(p.id).startsWith('local-') && p.status === 'active');
+      if (!pending.length) return;
+      _syncingPending = true;
+      let syncedCount = 0;
+      try {
+        for (const p of pending) {
+          let photoUrl = (p.photoUrl && /^https?:\/\//i.test(p.photoUrl)) ? p.photoUrl : null;
+          let videoUrl = (p.videoUrl && /^https?:\/\//i.test(p.videoUrl)) ? p.videoUrl : null;
+          let audioUrl = (p.audioUrl && /^https?:\/\//i.test(p.audioUrl)) ? p.audioUrl : null;
+
+          if (!photoUrl && p.photoRef) {
+            const b = await MediaStore.getBlob(p.photoRef);
+            if (!b) continue;
+            const ext = (b.type && b.type.includes('png')) ? 'png' : ((b.type && b.type.includes('webp')) ? 'webp' : 'jpg');
+            photoUrl = await uploadMedia(b, 'photos', ext);
+            if (!photoUrl) continue;
+          }
+          if (!videoUrl && p.videoRef) {
+            const b = await MediaStore.getBlob(p.videoRef);
+            if (!b || b.size > 50 * 1024 * 1024) continue; // Keep >50MB local safely
+            const ext = (b.type && b.type.includes('webm')) ? 'webm' : ((b.type && b.type.includes('quicktime')) ? 'mov' : 'mp4');
+            videoUrl = await uploadMedia(b, 'videos', ext);
+            if (!videoUrl) continue;
+          }
+          if (!audioUrl && p.audioRef) {
+            const b = await MediaStore.getBlob(p.audioRef);
+            if (!b) continue;
+            const ext = (b.type && b.type.includes('wav')) ? 'wav' : 'webm';
+            audioUrl = await uploadMedia(b, 'audio', ext);
+            if (!audioUrl) continue;
+          }
+
+          const packed = packPostContent(p.displayContent || '', {
+            roomId: p.roomId || 'minds',
+            contentWarning: p.contentWarning || null,
+            postedAsOwner: Boolean(p.postedAsOwner),
+            allowDownload: p.allowDownload !== false,
+            audioUrl, photoUrl, videoUrl,
+            pollOptions: p.pollOptions || null,
+            pollMode: p.pollMode === 'duel' ? 'duel' : 'poll',
+            expiresAtMs: p.expiresAtMs || null
+          });
+          const legacyMedia = videoUrl ? `${videoUrl}#sith-video` : (photoUrl || (audioUrl ? `${audioUrl}#sith-audio` : null));
+          const { data, error } = await sb.from('posts').insert([{ content: packed, image_url: (legacyMedia && legacyMedia.startsWith('http')) ? legacyMedia : null }]).select().single();
+          if (error || !data) continue;
+
+          if (p.photoRef) MediaStore.del(p.photoRef);
+          if (p.videoRef) MediaStore.del(p.videoRef);
+          if (p.audioRef) MediaStore.del(p.audioRef);
+          myPostIds.delete(p.id);
+          myPostIds.add(data.id);
+          saveJ(KEYS.myPosts, [...myPostIds]);
+          const parsed = parseRaw(data, []).post;
+          const idx = posts.findIndex(x => x.id === p.id);
+          if (idx !== -1) posts[idx] = parsed;
+          syncedCount++;
+        }
+        if (syncedCount > 0) {
+          saveLocalPosts();
+          renderAll();
+          toast(syncedCount === 1 ? 'Offline post uploaded! Now visible to everyone.' : `${syncedCount} offline posts uploaded!`, 'ok');
+        }
+      } catch {}
+      finally { _syncingPending = false; }
+    }
+
+    window.addEventListener('online', () => {
+      toast('Back online — syncing pending uploads…', 'ok');
+      setTimeout(syncPendingLocalPosts, 800);
+    });
+    setTimeout(syncPendingLocalPosts, 3500);
+
+
     function updatePlayBadge(vidId, paused) {
       if (!vidId) return;
       const badge = document.querySelector(`[data-play-badge="${vidId}"]`);
@@ -1993,6 +2083,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         : activeCard.querySelector('video[data-feed-video]');
 
       if (activeVid) {
+        if (window._photoAutoScrollTimer) { clearTimeout(window._photoAutoScrollTimer); window._photoAutoScrollTimer = null; window._photoAutoScrollPid = null; }
         if (activeVid.dataset.userPaused === '1') {
           ensureVideoSrc(activeVid);
           pauseAllOtherVideos(activeVid);
@@ -2004,6 +2095,27 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
       } else {
         pauseAllOtherVideos(null);
+        // Auto-scroll photo posts after 30s so the feed never stalls on a photo
+        const hasPhoto = Boolean(activeCard.querySelector('img[data-action="media-tap"]'));
+        if (hasPhoto && !openReplies.has(pid) && !isModalOpen()) {
+          if (window._photoAutoScrollPid !== pid) {
+            if (window._photoAutoScrollTimer) clearTimeout(window._photoAutoScrollTimer);
+            window._photoAutoScrollPid = pid;
+            window._photoAutoScrollTimer = setTimeout(() => {
+              window._photoAutoScrollTimer = null;
+              if (window._photoAutoScrollPid !== pid || isModalOpen() || openReplies.has(pid)) return;
+              let next = activeCard.nextElementSibling;
+              while (next && !(next.tagName === 'ARTICLE' && next.hasAttribute('data-post-id'))) {
+                next = next.nextElementSibling;
+              }
+              if (next) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 30000);
+          }
+        } else if (window._photoAutoScrollTimer) {
+          clearTimeout(window._photoAutoScrollTimer);
+          window._photoAutoScrollTimer = null;
+          window._photoAutoScrollPid = null;
+        }
       }
     }
 
@@ -2693,6 +2805,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                   ${(p.pinned || pinnedPostIds.has(p.id)) && activeRoomId ? `<span class="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold inline-flex items-center gap-1">${ic('pin','w-2.5 h-2.5')}Pinned</span>` : ''}
                   ${p.postedAsOwner && !isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-extrabold">Owner</span>' : ''}
                   ${p.isMine && isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold">You</span>' : ''}
+                  ${String(p.id).startsWith('local-') ? '<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-label text-[10px] font-bold">Pending upload</span>' : ''}
                   ${!isMinds && !activeRoomId ? `<button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="ml-1 h-6 px-2.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${isFollowedRoom ? 'border-[var(--border-hover)] surface-elevated text-sub hover:text-main' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)]'}">${isFollowedRoom ? 'Following' : 'Follow'}</button>` : ''}
                 </div>
                 <div class="text-xs text-dim font-mono-code flex items-center gap-2">
