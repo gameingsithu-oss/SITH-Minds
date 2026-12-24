@@ -948,9 +948,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
     let isLight = safeGet(KEYS.theme) === 'light';
-    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: false });
+    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: true });
     if (prefs.feedMode !== 'scroll' && prefs.feedMode !== 'snap') prefs.feedMode = 'snap';
-    if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = false;
+    if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = true;
     let pinnedPostIds = new Set(loadJ(KEYS.pinned, []));
     let loadedPhotoIds = new Set();
     let deferredInstallPrompt = null;
@@ -1524,9 +1524,20 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function optimizeCloudinaryVideoUrl(url) {
       if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return url;
-      if (!prefs || !prefs.dataSaver) return url; // Keep 100% Original Quality when Data Saver is OFF
-      if (/\/video\/upload\/[^/]*(q_auto|vc_auto|f_mp4|w_854|so_0)/.test(url)) return url;
-      return url.replace('/video/upload/', '/video/upload/w_854,c_limit,q_auto:good,vc_auto,f_mp4/');
+      const saveData = Boolean(prefs && prefs.dataSaver);
+      const isCellular = Boolean(navigator.connection && (navigator.connection.saveData || navigator.connection.type === 'cellular' || /2g|3g/.test(navigator.connection.effectiveType || '')));
+      if (!saveData && !isCellular) return url; // Original quality on Wi-Fi when Data Saver is OFF
+      if (/\/video\/upload\/[^/]*(q_auto|vc_auto|f_mp4|f_auto|w_854|w_640|so_0)/.test(url)) return url;
+      return url.replace('/video/upload/', '/video/upload/w_640,c_limit,q_auto:good,vc_auto,f_auto:video/');
+    }
+
+    function optimizeCloudinaryPhotoUrl(url, maxW) {
+      if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url;
+      if (/\/image\/upload\/[^/]*(q_auto|f_auto|w_\d+)/.test(url)) return url;
+      const saveData = Boolean(prefs && prefs.dataSaver);
+      const w = maxW || (saveData ? 720 : 1200);
+      const q = saveData ? 'q_auto:eco' : 'q_auto:good';
+      return url.replace('/image/upload/', `/image/upload/w_${w},c_limit,${q},f_auto/`);
     }
 
     async function uploadMedia(blob, folder, ext) {
@@ -2448,7 +2459,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" aria-label="Open ${esc(r.name)}" class="w-9 h-9 rounded-full overflow-hidden border-2 border-[var(--accent)] shrink-0 bg-[var(--bg-elevated)] cursor-pointer hover:scale-105 transition">${roomAvatarImg(r,'w-full h-full object-cover')}</button>`
         : mindsAvatarHtml('md');
 
-      const photoSrc = resolveMediaSrc(p.photoUrl, p.photoRef);
+      const photoSrc = optimizeCloudinaryPhotoUrl(resolveMediaSrc(p.photoUrl, p.photoRef));
       const videoSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
       const audioSrc = resolveMediaSrc(p.audioUrl, p.audioRef);
 
@@ -2494,11 +2505,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           <div class="post-body-slot ${isExp ? 'hidden' : ''} ${cwHidden ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
             ${isEditing ? `<div class="space-y-2"><textarea id="editDraftBox" rows="3" maxlength="500" class="w-full rounded-xl surface-elevated p-3 text-sm text-main focus:outline-none focus:border-[var(--accent)]">${esc(editPostDraft)}</textarea><div class="flex justify-end gap-2"><button type="button" data-action="cancel-edit-post" class="px-3 py-1 rounded-lg text-xs text-dim hover:text-main cursor-pointer">Cancel</button><button type="button" data-action="save-edit-post" data-post-id="${esc(p.id)}" class="px-3 py-1 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-text)] flex items-center gap-1 cursor-pointer">${ic('check','w-3.5 h-3.5')}Save</button></div></div>` : (p.displayContent ? `<p class="text-[15.5px] leading-[1.65] text-main whitespace-pre-wrap break-words">${renderRichText(p.displayContent)}</p>` : '')}
 
-            ${photoSrc ? (prefs.dataSaver && !loadedPhotoIds.has(p.id)
-              ? `<button type="button" data-action="load-saved-photo" data-post-id="${esc(p.id)}" class="w-full h-36 rounded-xl surface-elevated border border-dashed border-[var(--border-hover)] hover:border-[var(--accent)] flex flex-col items-center justify-center gap-2 text-sub hover:text-main cursor-pointer transition">${ic('image','w-6 h-6 text-accent-label')}<span class="text-xs font-bold">Tap to load photo</span><span class="text-[11px] text-dim">Data Saver is ON</span></button>`
-              : `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" decoding="async" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>`) : ''}
+            ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" decoding="async" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
 
-            ${videoSrc ? (() => { const _poster = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace('/video/upload/w_854,c_limit,q_auto:good,vc_auto,f_mp4/', '/video/upload/').replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_720/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
+            ${videoSrc ? (() => { const _poster = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace(/\/video\/upload\/(w_854|w_640)[^/]*\//, '/video/upload/').replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto:eco,w_540/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
               <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" ${_poster ? `poster="${esc(_poster)}"` : ''} loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
               <button type="button" data-action="toggle-video-play" data-post-id="${esc(p.id)}" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
                 <span data-play-badge="${vidId}" class="w-16 h-16 rounded-full bg-black/60 backdrop-blur-sm border border-white/25 text-white flex items-center justify-center shadow-xl transition group-hover:scale-105">${ic('play','w-7 h-7 ml-0.5')}</span>
@@ -2773,12 +2782,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const r = getRoom(p.roomId);
           const isMinds = p.roomId === 'minds';
           const fol = !isMinds && followedRoomIds.has(r.id);
-          const photoSrc = resolveMediaSrc(p.photoUrl, p.photoRef);
+          const photoSrc = optimizeCloudinaryPhotoUrl(resolveMediaSrc(p.photoUrl, p.photoRef), 480);
           const videoSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
           const likes = p.reactions?.great || 0;
           const cleanTxt = (p.displayContent || '').replace(/\[e:[a-z]+\]/g, '').trim();
           const mediaHtml = videoSrc
-            ? (() => { const _tp = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace('/video/upload/w_854,c_limit,q_auto:good,vc_auto,f_mp4/', '/video/upload/').replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_480/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return _tp ? `<img src="${esc(_tp)}" alt="Video preview" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" /><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>` : `<video src="${esc(videoSrc)}" muted playsinline preload="none" class="w-full h-full object-cover"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>`; })()
+            ? (() => { const _tp = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace(/\/video\/upload\/(w_854|w_640)[^/]*\//, '/video/upload/').replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto:eco,w_360/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return _tp ? `<img src="${esc(_tp)}" alt="Video preview" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" /><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>` : `<video src="${esc(videoSrc)}" muted playsinline preload="none" class="w-full h-full object-cover"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>`; })()
             : photoSrc
               ? `<img src="${esc(photoSrc)}" alt="Trending post" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />`
               : `<div class="w-full h-full p-4 flex flex-col justify-between bg-gradient-to-br from-[#1b1f2a] via-[#11141b] to-[#090b0f]"><span class="text-[10px] font-extrabold uppercase tracking-wider text-accent-label">${esc(r.name)}</span><p class="text-[14px] font-semibold text-main line-clamp-5 leading-snug">${esc(cleanTxt || 'Voice / Poll highlight')}</p><span class="text-[11px] font-mono-code text-dim">${replyLabel(p.replies.length)}</span></div>`;
@@ -3540,7 +3549,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         </div></div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Save Mobile Data</div>
           <button type="button" data-action="toggle-data-saver" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${prefs.dataSaver?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
-            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'ON — Autoplay Compressed Video':'OFF — 100% Original Quality'}</span>
+            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'ON — Crisp 640p (VP9/AV1) + Smart Photos':'OFF — Wi-Fi Original (Auto on Mobile)'}</span>
           </button>
         </div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Video Sound</div>
@@ -3600,7 +3609,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function openZen(pid) {
       const p = posts.find(x => x.id === pid); if (!p) return;
-      const pSrc = resolveMediaSrc(p.photoUrl, p.photoRef), vSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
+      const pSrc = optimizeCloudinaryPhotoUrl(resolveMediaSrc(p.photoUrl, p.photoRef), 1080), vSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
       showModal('Full View', getRoom(p.roomId).name, `<p class="text-lg leading-relaxed text-main whitespace-pre-wrap">${renderRichText(p.displayContent)}</p>${pSrc?`<img src="${esc(pSrc)}" alt="Preview" class="rounded-xl max-h-[55vh] mx-auto">`:''}${vSrc?`<video src="${esc(vSrc)}" controls playsinline webkit-playsinline class="rounded-xl max-h-[55vh] w-full bg-black"></video>`:''}<div class="text-xs font-mono-code text-dim">${timeAgo(p.created_at)} · ${p.reactions?.great||0} Great · ${replyLabel(p.replies.length)}</div>`, true);
     }
 
