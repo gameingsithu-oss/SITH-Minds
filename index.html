@@ -2124,6 +2124,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
       if (!activeCard) { pauseAllOtherVideos(null); return; }
       const pid = activeCard.dataset.postId;
+      if (typeof markPostSeen === 'function') markPostSeen(pid);
       const activeVid = openReplies.has(pid)
         ? activeCard.querySelector('.pip-mini-vid video')
         : activeCard.querySelector('video[data-feed-video]');
@@ -2256,6 +2257,83 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !isRemovedRoom(getRoom(p.roomId)) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
     };
 
+    /* Personalized "For You" Algorithm & Daily Visit Streak (per-device) */
+    const ALGO_KEY = 'sith_minds_algo_profile_v1';
+    const STREAK_KEY = 'sith_minds_streak_v1';
+    let algoProfile = (() => {
+      const def = {
+        seed: Math.floor(Math.random() * 100000),
+        rooms: {}, moods: {}, media: { video: 0, photo: 0, text: 0 },
+        seen: {}
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(ALGO_KEY) || 'null');
+        return saved ? { ...def, ...saved, rooms: saved.rooms || {}, moods: saved.moods || {}, media: { ...def.media, ...(saved.media || {}) }, seen: saved.seen || {} } : def;
+      } catch { return def; }
+    })();
+
+    function saveAlgoProfile() {
+      try {
+        // Cap seen history to 400 recent entries so localStorage stays tiny
+        const entries = Object.entries(algoProfile.seen || {});
+        if (entries.length > 400) {
+          entries.sort((a, b) => Number(b[1]) - Number(a[1]));
+          algoProfile.seen = Object.fromEntries(entries.slice(0, 300));
+        }
+        localStorage.setItem(ALGO_KEY, JSON.stringify(algoProfile));
+      } catch {}
+    }
+
+    function trackAlgoSignal(pid, weight) {
+      const p = posts.find(x => x.id === pid);
+      if (!p) return;
+      const rKey = String(p.roomId || 'minds');
+      algoProfile.rooms[rKey] = Math.min(40, (algoProfile.rooms[rKey] || 0) + weight);
+      if (p.mood) algoProfile.moods[p.mood] = Math.min(40, (algoProfile.moods[p.mood] || 0) + weight);
+      const mType = p.videoUrl ? 'video' : (p.photoUrl ? 'photo' : 'text');
+      algoProfile.media[mType] = Math.min(40, (algoProfile.media[mType] || 0) + weight * 0.6);
+      algoProfile.seen[p.id] = Date.now();
+      saveAlgoProfile();
+    }
+
+    function markPostSeen(pid) {
+      if (!pid || algoProfile.seen[pid]) return;
+      algoProfile.seen[pid] = Date.now();
+      saveAlgoProfile();
+    }
+
+    function computeForYouScore(p) {
+      const ageHrs = Math.max(0.1, (Date.now() - new Date(p.created_at).getTime()) / 3600000);
+      const isSeen = Boolean(algoProfile.seen && algoProfile.seen[p.id]);
+      const unseenBonus = isSeen ? 0 : 35;
+      const roomAff = (algoProfile.rooms[p.roomId] || 0) * 1.4;
+      const moodAff = p.mood ? (algoProfile.moods[p.mood] || 0) * 1.5 : 0;
+      const mType = p.videoUrl ? 'video' : (p.photoUrl ? 'photo' : 'text');
+      const mediaAff = (algoProfile.media[mType] || 0) * 0.8;
+      const followBoost = followedRoomIds.has(p.roomId) ? 12 : 0;
+      const engage = (p.views || 0) * 0.15 + (p.reactions?.great || 0) * 4 + (p.reactions?.relatable || 0) * 5 + ((p.replies && p.replies.length) || 0) * 6;
+      const hotScore = engage / Math.pow(ageHrs + 2, 1.15);
+      // Small deterministic per-user jitter so different visitors see different order
+      let h = Number(algoProfile.seed || 7);
+      const s = String(p.id);
+      for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+      const jitter = (h % 100) / 20; // 0.0 .. 4.95
+      return unseenBonus + roomAff + moodAff + mediaAff + followBoost + hotScore + jitter;
+    }
+
+    function updateDailyStreak() {
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const raw = JSON.parse(localStorage.getItem(STREAK_KEY) || 'null') || { count: 0, lastDay: '' };
+        if (raw.lastDay === today) return raw.count || 1;
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        const count = raw.lastDay === yesterday ? ((raw.count || 0) + 1) : 1;
+        localStorage.setItem(STREAK_KEY, JSON.stringify({ count, lastDay: today }));
+        return count;
+      } catch { return 1; }
+    }
+    const dailyStreakCount = updateDailyStreak();
+
     function getFilteredFeed() {
       let list = getActivePosts();
       // Deduplicate by post ID and by normalized video URL so the same video never appears twice
@@ -2302,9 +2380,13 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           if (pb !== pa) return pb - pa;
         }
         if (nav === 'trending') {
-          const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4;
-          const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4;
+          const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4 + (a.reactions?.relatable || 0) * 5;
+          const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4 + (b.reactions?.relatable || 0) * 5;
           if (sbS !== sa) return sbS - sa;
+        } else if (nav === 'home' && !activeRoomId && !searchQuery.trim()) {
+          const fa = computeForYouScore(a);
+          const fb = computeForYouScore(b);
+          if (Math.abs(fb - fa) > 0.01) return fb - fa;
         }
         return new Date(b.created_at) - new Date(a.created_at);
       });
@@ -2336,7 +2418,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                   <span class="text-[17px] font-extrabold tracking-[0.06em] text-main">Minds</span>
                   <span class="text-[10px] font-bold tracking-[0.14em] text-accent-label uppercase">SITH</span>
                 </div>
-                <span class="text-[10px] font-medium text-dim tracking-wide">No names. No judgment.</span>
+                <span class="text-[10px] font-medium text-dim tracking-wide">No names. No judgment.</span>${dailyStreakCount >= 2 ? `<span class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[9.5px] font-extrabold w-fit">${dailyStreakCount}d streak</span>` : ''}
               </div>
             </div>
           </button>
@@ -2690,7 +2772,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (!children.length) return '';
       return children.map(rp => {
         const subHtml = depth < 3 ? renderReplyTree(post, rp.id, depth + 1) : '';
-        const alias = getAnonAlias(post.id, rp.id);
+        const isMindsPost = post.roomId === 'minds';
+        const alias = isMindsPost
+          ? { name: 'Minds', color: 'var(--accent)', initials: 'M' }
+          : getAnonAlias(post.id, rp.id);
         return `
           <div class="space-y-1.5">
             <div class="surface-elevated rounded-xl p-3 text-xs space-y-1.5">
@@ -2698,7 +2783,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                 <div class="flex items-center gap-2">
                   <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-extrabold text-[#090b0f] shrink-0" style="background:${alias.color}">${esc(alias.initials)}</span>
                   <strong class="text-main">${esc(alias.name)}</strong>
-                  ${rp.isOp ? `<span class="px-1.5 py-0.5 rounded bg-[#fad000] text-[#090b0f] text-[9px] font-extrabold tracking-wide">OP</span>` : `<span class="px-1.5 py-0.5 rounded bg-white/10 text-dim text-[9px] font-bold">Anon #${Math.max(1, (post.replies.indexOf(rp) + 1))}</span>`}
                   <span class="text-dim font-mono-code">${timeAgo(rp.created_at)}</span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -4254,10 +4338,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           toast(nowFol ? `Following ${getRoom(rid).name}` : `Unfollowed ${getRoom(rid).name}`);
           break;
         }
-        case 'toggle-great': toggleGreat(pid); break;
+        case 'toggle-great': trackAlgoSignal(pid, 4); toggleGreat(pid); break;
         case 'scroll-feed-prev': scrollFeedPost(-1); break;
         case 'scroll-feed-next': scrollFeedPost(1); break;
-        case 'toggle-replies':
+        case 'toggle-replies': trackAlgoSignal(pid, 2);
           if (openReplies.has(pid)) openReplies.delete(pid); else openReplies.add(pid);
           updatePostCommentsDom(pid, openReplies.has(pid));
           break;
@@ -4341,7 +4425,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
         case 'toggle-cw': if (revealedCws.has(pid)) revealedCws.delete(pid); else revealedCws.add(pid); renderMain(); break;
         case 'toggle-secret': if (revealedSecrets.has(pid)) revealedSecrets.delete(pid); else revealedSecrets.add(pid); renderMain(); break;
-        case 'toggle-relatable': toggleRelatable(pid); break;
+        case 'toggle-relatable': trackAlgoSignal(pid, 5); toggleRelatable(pid); break;
         case 'comp-toggle-just-listen': compState.justListen = !compState.justListen; refreshActiveComposer(); break;
         case 'comp-toggle-secret': compState.isSecret = !compState.isSecret; refreshActiveComposer(); break;
         case 'open-zen': openZen(pid); break;
@@ -5187,6 +5271,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         if (!v || v.tagName !== 'VIDEO' || v.dataset.feedVideo !== '1') return;
         const art = v.closest('article[data-post-id]');
         if (!art) return;
+        if (typeof trackAlgoSignal === 'function') trackAlgoSignal(art.dataset.postId, 3);
         let next = art.nextElementSibling;
         while (next && !(next.tagName === 'ARTICLE' && next.hasAttribute('data-post-id'))) {
           next = next.nextElementSibling;
