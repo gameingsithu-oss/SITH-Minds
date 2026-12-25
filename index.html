@@ -560,6 +560,11 @@
           - greatBulbSvg: Matches the user's Bulb-with-S ("Great") icon
           - mindBrainSvg: Clean watermark-free Brain icon for Comments & Minds
     ===================================================================== */
+        const relatableSvg = (active = false, size = 18) => `
+      <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${active ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+      </svg>`;
+
     const greatBulbSvg = (active = false, size = 21) => {
       if (active) {
         return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" class="shrink-0 bulb-pop" aria-hidden="true">
@@ -852,7 +857,11 @@
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
       PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063',
-      EXP_S: '\u2063EXP:', EXP_E: ':EXP\u2063'
+      EXP_S: '\u2063EXP:', EXP_E: ':EXP\u2063',
+      MOOD_S: '\u2063MD:', MOOD_E: ':MD\u2063',
+      JL_S: '\u2063JL\u2063',
+      SEC_S: '\u2063SEC\u2063',
+      OP_S: '\u2063OP:1:OP\u2063'
     };
 
     const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
@@ -1057,6 +1066,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     let replyToTarget = {}; // { [postId]: { id: replyId, snippet: string } | null }
     let replyMedia = {}; // { [postId]: { blob, ext, preview, isVideo, meta } }
     let revealedCws = new Set();
+    let revealedSecrets = new Set();
+    let myRelatableReplyIds = loadJ('sith_minds_relatable_reply_ids_v1', {});
     let confirmDeletePostId = null;
     let editingPostId = null;
     let editPostDraft = '';
@@ -1067,7 +1078,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       text: typeof savedDraft.text === 'string' ? savedDraft.text : '',
       cwOpen: Boolean(savedDraft.cwOpen),
       cwText: typeof savedDraft.cwText === 'string' ? savedDraft.cwText : '',
-      is24h: false, expiryChoice: 'never', expiryCustom: '', allowDl: true, showMoreOpts: false,
+      is24h: false, expiryChoice: 'never', expiryCustom: '', mood: '', justListen: false, isSecret: false, allowDl: true, showMoreOpts: false,
       pollMode: 'none', pollOpts: ['', ''],
       img: null, vid: null, aud: null, rawAud: null,
       voiceMask: 'deep', recording: false, recSec: 0
@@ -1355,6 +1366,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           ? `${TAGS.D_S}${JSON.stringify(meta.pollOptions.slice(0, 2))}${TAGS.D_E}`
           : `${TAGS.P_S}${JSON.stringify(meta.pollOptions.slice(0, 4))}${TAGS.P_E}`;
       }
+      if (meta.mood) packed += `${TAGS.MOOD_S}${String(meta.mood).trim().slice(0,24)}${TAGS.MOOD_E}`;
+      if (meta.justListen) packed += TAGS.JL_S;
+      if (meta.isSecret) packed += TAGS.SEC_S;
       if (meta.expiresAtMs && isFinite(meta.expiresAtMs) && meta.expiresAtMs > 0) packed += `${TAGS.EXP_S}${Math.round(meta.expiresAtMs)}${TAGS.EXP_E}`;
       else if (meta.is24h) packed += TAGS.TTL;
       return packed;
@@ -1364,6 +1378,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       let c = (raw.content || '').split(TAGS.TTL).join('');
       const hasMarker = (raw.content || '').includes(TAGS.TTL);
       const expRes = extractTag(c, TAGS.EXP_S, TAGS.EXP_E); c = expRes.rest;
+      const moodRes = extractTag(c, TAGS.MOOD_S, TAGS.MOOD_E); c = moodRes.rest;
+      const hasJustListen = c.includes(TAGS.JL_S); if (hasJustListen) c = c.split(TAGS.JL_S).join('');
+      const hasSecret = c.includes(TAGS.SEC_S); if (hasSecret) c = c.split(TAGS.SEC_S).join('');
       const customExpMs = expRes.val ? Number(expRes.val) : NaN;
       const rd = extractTag(c, TAGS.RD_S, TAGS.RD_E);
       if (rd.val) { try { const obj = JSON.parse(rd.val); if (obj?.id && obj?.name) return { isRoom: true, created_at: raw.created_at, room: obj }; } catch {} }
@@ -1380,7 +1397,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const photoUrl = raw.photo_url || (media && !isVideoUrl(media) && !media.includes('#sith-audio') ? media.split('#')[0] : null);
       const videoUrl = raw.video_url || (isVideoUrl(media) ? media.split('#')[0] : null);
       const audioUrl = raw.audio_url || aud.val || (media.includes('#sith-audio') ? media.split('#')[0] : null);
-      const replies = [], pollVotes = pollOptions ? new Array(pollOptions.length).fill(0) : [], reactions = { great: 0 };
+      const replies = [], pollVotes = pollOptions ? new Array(pollOptions.length).fill(0) : [], reactions = { great: 0, relatable: 0 };
 
       (rawReplies || []).forEach(r => {
         const rc = r.content || '';
@@ -1389,11 +1406,15 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const idx = parseInt(rc.slice(TAGS.V_S.length, -TAGS.V_E.length), 10);
           if (!isNaN(idx) && pollVotes[idx] !== undefined) pollVotes[idx]++;
         } else if (rc.startsWith(TAGS.RX_S) && rc.endsWith(TAGS.RX_E)) {
-          reactions.great++;
+          const rxKind = rc.slice(TAGS.RX_S.length, -TAGS.RX_E.length).trim().toLowerCase();
+          if (rxKind === 'relatable') reactions.relatable++;
+          else reactions.great++;
         } else {
-          const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
+          const isOpReply = rc.includes(TAGS.OP_S);
+          const rcClean = isOpReply ? rc.split(TAGS.OP_S).join('') : rc;
+          const pr = extractTag(rcClean, TAGS.PR_S, TAGS.PR_E);
           const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
-          replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
+          replies.push({ ...r, isOp: isOpReply, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
         }
       });
       const colLikes = Number(raw.likes_count ?? raw.likes ?? 0);
@@ -1408,6 +1429,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           isMine: myPostIds.has(raw.id),
           photoUrl, videoUrl, audioUrl,
           contentWarning: raw.content_warning || cw.val || null,
+          mood: moodRes.val || null,
+          justListen: hasJustListen,
+          isSecret: hasSecret,
           pollOptions, pollMode, pollVotes, reactions,
           views: raw.views || 0,
           reports: raw.reports || 0,
@@ -1972,6 +1996,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const packed = packPostContent(p.displayContent || '', {
             roomId: p.roomId || 'minds',
             contentWarning: p.contentWarning || null,
+            mood: p.mood || null,
+            justListen: Boolean(p.justListen),
+            isSecret: Boolean(p.isSecret),
             postedAsOwner: Boolean(p.postedAsOwner),
             allowDownload: p.allowDownload !== false,
             audioUrl, photoUrl, videoUrl,
@@ -2212,6 +2239,21 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function getFilteredFeed() {
       let list = getActivePosts();
+      // Deduplicate by post ID and by normalized video URL so the same video never appears twice
+      const _seenIds = new Set();
+      const _seenVidUrls = new Set();
+      list = list.filter(p => {
+        if (!p || _seenIds.has(p.id)) return false;
+        _seenIds.add(p.id);
+        const vRaw = (typeof p.videoUrl === 'string' && p.videoUrl.startsWith('http'))
+          ? stripCloudinaryVideoTransform(p.videoUrl).split('?')[0].split('#')[0].trim().toLowerCase()
+          : '';
+        if (vRaw) {
+          if (_seenVidUrls.has(vRaw)) return false;
+          _seenVidUrls.add(vRaw);
+        }
+        return true;
+      });
       if (activeRoomId) list = list.filter(p => p.roomId === activeRoomId);
       else if (nav === 'minds') list = list.filter(p => p.roomId === 'minds');
       else if (nav === 'profile') {
@@ -2435,6 +2477,14 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             </label>
             ${compState.expiryChoice==='custom' ? `<input id="compExpiryCustom" type="datetime-local" value="${esc(compState.expiryCustom||'')}" aria-label="Custom expiry date" class="h-9 px-2.5 rounded-xl surface-elevated border border-[var(--accent)] text-xs text-main focus:outline-none" />` : ''}
             <button type="button" data-action="comp-toggle-cw" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.cwOpen?'border-amber-500/60 bg-amber-500/10 text-amber-label':'border-[var(--border-subtle)] text-sub'}">Warning</button>
+            <label class="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border text-xs font-semibold ${compState.mood ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] text-sub'}">
+              <select id="compMoodSelect" aria-label="Post mood" class="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer">
+                <option value="" ${!compState.mood?'selected':''} class="bg-[#11141b] text-white">No mood</option>
+                ${['Confession','Need Advice','Just Venting','Late Night','Funny'].map(m => `<option value="${m}" ${compState.mood===m?'selected':''} class="bg-[#11141b] text-white">${m}</option>`).join('')}
+              </select>
+            </label>
+            <button type="button" data-action="comp-toggle-just-listen" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.justListen?'border-sky-400/70 bg-sky-500/15 text-sky-300':'border-[var(--border-subtle)] text-sub'}">Just Listen</button>
+            <button type="button" data-action="comp-toggle-secret" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.isSecret?'border-purple-400/70 bg-purple-500/15 text-purple-300':'border-[var(--border-subtle)] text-sub'}">Blur Secret</button>
           </div>` : ''}
 
           <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 relative flex-wrap">
@@ -2479,6 +2529,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         refreshActiveComposer();
       };
       const expCust = document.getElementById('compExpiryCustom');
+      const moodSel = document.getElementById('compMoodSelect');
+      if (moodSel) moodSel.onchange = (e) => { compState.mood = e.target.value; refreshActiveComposer(); };
       if (expCust) expCust.onchange = (e) => {
         compState.expiryCustom = e.target.value;
       };
@@ -2627,6 +2679,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                 <div class="flex items-center gap-2">
                   <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-extrabold text-[#090b0f] shrink-0" style="background:${alias.color}">${esc(alias.initials)}</span>
                   <strong class="text-main">${esc(alias.name)}</strong>
+                  ${rp.isOp ? `<span class="px-1.5 py-0.5 rounded bg-[#fad000] text-[#090b0f] text-[9px] font-extrabold tracking-wide">OP</span>` : `<span class="px-1.5 py-0.5 rounded bg-white/10 text-dim text-[9px] font-bold">Anon #${Math.max(1, (post.replies.indexOf(rp) + 1))}</span>`}
                   <span class="text-dim font-mono-code">${timeAgo(rp.created_at)}</span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -2772,6 +2825,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const canSeeCounts = isOwner || p.isMine;
       const canDelete = p.isMine || isOwner;
       const cwHidden = p.contentWarning && !revealedCws.has(p.id);
+      const secHidden = Boolean(p.isSecret) && !revealedSecrets.has(p.id);
+      const likedRelatable = (myReacts[p.id] || []).includes('relatable');
+      const relatableCount = p.reactions?.relatable || 0;
       const allowDl = p.allowDownload !== false;
       const totalVotes = (p.pollVotes || []).reduce((a, b) => a + b, 0);
       const myVote = myVotes[p.id];
@@ -2832,7 +2888,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
           ${p.contentWarning ? `<button type="button" data-action="toggle-cw" data-post-id="${esc(p.id)}" class="w-full surface-elevated rounded-xl px-3 py-2 flex justify-between text-xs border border-amber-500/30 cursor-pointer"><span class="flex items-center gap-2 text-amber-label font-semibold">${ic('shield','w-4 h-4')}CW: ${esc(p.contentWarning)}</span><span class="text-sub font-bold">${cwHidden?'Reveal':'Hide'}</span></button>` : ''}
 
-          <div class="post-body-slot ${isExp ? 'hidden' : ''} ${cwHidden ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
+          ${(p.mood || p.justListen) ? `<div class="flex items-center gap-1.5 flex-wrap">
+            ${p.mood ? `<span class="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-accent-label text-[11px] font-bold">${esc(p.mood)}</span>` : ''}
+            ${p.justListen ? `<span class="px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-400 text-[11px] font-bold">Just listening · no advice needed</span>` : ''}
+          </div>` : ''}
+          ${secHidden ? `<button type="button" data-action="toggle-secret" data-post-id="${esc(p.id)}" class="w-full surface-elevated rounded-xl px-4 py-3 flex items-center justify-between text-xs border border-purple-500/35 hover:border-purple-400 cursor-pointer transition"><span class="flex items-center gap-2 text-purple-300 font-bold">${ic('lock','w-4 h-4')}Secret Confession</span><span class="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-200 font-extrabold">Tap to read</span></button>` : ''}
+          <div class="post-body-slot ${isExp ? 'hidden' : ''} ${(cwHidden || secHidden) ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
             ${isEditing ? `<div class="space-y-2"><textarea id="editDraftBox" rows="3" maxlength="500" class="w-full rounded-xl surface-elevated p-3 text-sm text-main focus:outline-none focus:border-[var(--accent)]">${esc(editPostDraft)}</textarea><div class="flex justify-end gap-2"><button type="button" data-action="cancel-edit-post" class="px-3 py-1 rounded-lg text-xs text-dim hover:text-main cursor-pointer">Cancel</button><button type="button" data-action="save-edit-post" data-post-id="${esc(p.id)}" class="px-3 py-1 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-text)] flex items-center gap-1 cursor-pointer">${ic('check','w-3.5 h-3.5')}Save</button></div></div>` : (p.displayContent ? `<p class="text-[15.5px] leading-[1.65] text-main whitespace-pre-wrap break-words">${renderRichText(p.displayContent)}</p>` : '')}
 
             ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" decoding="async" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
@@ -2893,6 +2954,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                 ${greatBulbSvg(likedGreat, 20)}
                 <span>Great</span>
                 ${(greatCount > 0) ? `<span class="font-mono-code text-[11px] ml-0.5">${greatCount}</span>` : ''}
+              </button>
+
+              <button type="button" data-action="toggle-relatable" data-post-id="${esc(p.id)}" aria-label="Relatable" class="h-10 px-2.5 rounded-xl flex items-center gap-1 border text-[12px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${likedRelatable ? 'border-rose-400/70 bg-rose-500/15 text-rose-300' : 'border-[var(--border-subtle)] surface-elevated hover-surface text-sub'}">
+                ${relatableSvg(likedRelatable, 17)}
+                <span class="hidden sm:inline">Relatable</span>
+                ${(relatableCount > 0) ? `<span class="font-mono-code text-[11px] ml-0.5">${relatableCount}</span>` : ''}
               </button>
 
               <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" aria-label="Toggle comments (${p.replies.length})" class="h-10 px-3 rounded-xl flex items-center gap-1.5 border text-[13px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}">
@@ -3169,7 +3236,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
             <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
             <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
-            ${(list.length > visibleLimit || hasMoreRemote) ? `<button type="button" data-action="load-more" ${isLoadingMore?'disabled':''} class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${isLoadingMore ? 'Loading...' : esc(t.hold)}</button>` : ''}
           </div>`;
         observeViews();
         return;
@@ -3180,7 +3246,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
           <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
           <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
-          ${(list.length > visibleLimit || hasMoreRemote) ? `<button type="button" data-action="load-more" ${isLoadingMore?'disabled':''} class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${isLoadingMore ? 'Loading...' : esc(t.hold)}</button>` : ''}
         </div>`;
 
       syncStickyHeight();
@@ -3410,6 +3475,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const packed = packPostContent(txt, {
           roomId: targetRoomId,
           contentWarning: compState.cwOpen ? compState.cwText.trim() : null,
+          mood: compState.mood || null,
+          justListen: Boolean(compState.justListen),
+          isSecret: Boolean(compState.isSecret),
           postedAsOwner,
           allowDownload: true,
           audioUrl: audioRef ? null : audioUrl,
@@ -3450,9 +3518,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             id, roomId: targetRoomId, displayContent: txt, isMine: true,
             photoUrl, videoUrl, audioUrl, photoRef, videoRef, audioRef,
             contentWarning: compState.cwOpen ? (compState.cwText.trim() || null) : null,
+            mood: compState.mood || null,
+            justListen: Boolean(compState.justListen),
+            isSecret: Boolean(compState.isSecret),
             pollOptions: opts, pollMode: compState.pollMode === 'duel' ? 'duel' : 'poll',
             pollVotes: opts ? new Array(opts.length).fill(0) : [],
-            reactions: { great: 0 }, views: 1, reports: 0, status: 'active',
+            reactions: { great: 0, relatable: 0 }, views: 1, reports: 0, status: 'active',
             expiresAtMs: (() => {
               const ch = compState.expiryChoice || (compState.is24h ? '24h' : 'never');
               const now = Date.now();
@@ -3478,7 +3549,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         revokeUrl(compState.vid?.preview);
         revokeUrl(compState.aud?.preview);
         clearDraftNow();
-        compState = { text: '', cwOpen: false, cwText: '', is24h: false, expiryChoice: 'never', expiryCustom: '', allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
+        compState = { text: '', cwOpen: false, cwText: '', is24h: false, expiryChoice: 'never', expiryCustom: '', mood: '', justListen: false, isSecret: false, allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
         closeModal();
         if (targetRoomId === 'minds') { nav = 'minds'; activeRoomId = null; }
         else { nav = 'rooms'; activeRoomId = targetRoomId; }
@@ -3518,7 +3589,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
       const target = replyToTarget[pid];
       const packedMedia = (mediaUrl && !mediaUrl.startsWith('blob:')) ? `${TAGS.CM_S}${mediaUrl}${TAGS.CM_E}` : '';
-      const packedContent = `${target ? `${TAGS.PR_S}${target.id}${TAGS.PR_E}` : ''}${packedMedia}${txt}`;
+      const isOpAuthor = myPostIds.has(pid);
+      const packedContent = `${isOpAuthor ? TAGS.OP_S : ''}${target ? `${TAGS.PR_S}${target.id}${TAGS.PR_E}` : ''}${packedMedia}${txt}`;
 
       ignoreRealtimeUntil = Date.now() + 3500;
       let rep = { id: 'local-r-' + Date.now(), post_id: pid, parent_id: target ? target.id : null, mediaUrl, content: txt, created_at: new Date().toISOString() };
@@ -3589,6 +3661,54 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const greatTotal = getActivePosts().filter(x => (myReacts[x.id] || []).length > 0).length;
         const tabBtn = document.querySelector('[data-action="set-profile-tab"][data-tab="great"] span');
         if (tabBtn) tabBtn.textContent = `Great (${greatTotal})`;
+      }
+    }
+
+    function updateRelatableButtonDom(pid) {
+      const p = posts.find(x => x.id === pid);
+      if (!p) return;
+      const liked = (myReacts[pid] || []).includes('relatable');
+      const cnt = p.reactions?.relatable || 0;
+      const safeId = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(String(pid)) : String(pid).replace(/"/g, '\\"');
+      document.querySelectorAll(`[data-action="toggle-relatable"][data-post-id="${safeId}"]`).forEach(btn => {
+        btn.className = `h-10 px-2.5 rounded-xl flex items-center gap-1 border text-[12px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${liked ? 'border-rose-400/70 bg-rose-500/15 text-rose-300' : 'border-[var(--border-subtle)] surface-elevated hover-surface text-sub'}`;
+        btn.innerHTML = `${relatableSvg(liked, 17)}<span class="hidden sm:inline">Relatable</span>${cnt > 0 ? `<span class="font-mono-code text-[11px] ml-0.5">${cnt}</span>` : ''}`;
+      });
+    }
+
+    async function toggleRelatable(pid) {
+      if (!requireAuth('react to posts')) return;
+      const p = posts.find(x => x.id === pid);
+      if (!p) return;
+      const cur = myReacts[pid] || [];
+      const already = cur.includes('relatable');
+      if (!p.reactions) p.reactions = { great: 0, relatable: 0 };
+      if (already) {
+        myReacts[pid] = cur.filter(x => x !== 'relatable');
+        p.reactions.relatable = Math.max(0, (p.reactions.relatable || 1) - 1);
+        saveJ(KEYS.reacts, myReacts);
+        const rxId = myRelatableReplyIds[pid];
+        if (rxId) {
+          delete myRelatableReplyIds[pid];
+          saveJ('sith_minds_relatable_reply_ids_v1', myRelatableReplyIds);
+          if (sb && !String(pid).startsWith('local-')) {
+            sb.from('replies').delete().eq('id', rxId).then(() => {}).catch(() => {});
+          }
+        }
+        updateRelatableButtonDom(pid);
+        saveLocalPosts();
+      } else {
+        myReacts[pid] = [...cur, 'relatable'];
+        p.reactions.relatable = (p.reactions.relatable || 0) + 1;
+        saveJ(KEYS.reacts, myReacts);
+        updateRelatableButtonDom(pid);
+        saveLocalPosts();
+        if (sb && !String(pid).startsWith('local-')) {
+          try {
+            const { data } = await sb.from('replies').insert([{ post_id: pid, content: `${TAGS.RX_S}relatable${TAGS.RX_E}` }]).select('id').single();
+            if (data?.id) { myRelatableReplyIds[pid] = data.id; saveJ('sith_minds_relatable_reply_ids_v1', myRelatableReplyIds); }
+          } catch {}
+        }
       }
     }
 
@@ -4201,6 +4321,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           break;
         }
         case 'toggle-cw': if (revealedCws.has(pid)) revealedCws.delete(pid); else revealedCws.add(pid); renderMain(); break;
+        case 'toggle-secret': if (revealedSecrets.has(pid)) revealedSecrets.delete(pid); else revealedSecrets.add(pid); renderMain(); break;
+        case 'toggle-relatable': toggleRelatable(pid); break;
+        case 'comp-toggle-just-listen': compState.justListen = !compState.justListen; refreshActiveComposer(); break;
+        case 'comp-toggle-secret': compState.isSecret = !compState.isSecret; refreshActiveComposer(); break;
         case 'open-zen': openZen(pid); break;
         case 'copy-share': {
           const _sp = posts.find(x => x.id === pid);
@@ -4717,7 +4841,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             return;
           }
           if (p.replies.some(x => x.id === r.id)) return;
-          const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
+          const _isOpRt = rc.includes(TAGS.OP_S); const _rcRt = _isOpRt ? rc.split(TAGS.OP_S).join('') : rc; const pr = extractTag(_rcRt, TAGS.PR_S, TAGS.PR_E);
           const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
           p.replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
           updatePostCommentsDom(p.id, false);
@@ -5079,6 +5203,23 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           btn.innerHTML = ic(videosMuted ? 'volX' : 'volOn', 'w-3.5 h-3.5');
         });
       });
+
+      let _autoLoadBusy = false;
+      window.addEventListener('scroll', () => {
+        if (_autoLoadBusy || isLoadingMore) return;
+        const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 450);
+        if (!nearBottom) return;
+        const filtLen = getFilteredFeed().length;
+        if (filtLen > visibleLimit) {
+          _autoLoadBusy = true;
+          visibleLimit += PAGE_SIZE;
+          renderMain();
+          setTimeout(() => { _autoLoadBusy = false; }, 350);
+        } else if (hasMoreRemote) {
+          _autoLoadBusy = true;
+          Promise.resolve(fetchMoreRemotePosts()).finally(() => { setTimeout(() => { _autoLoadBusy = false; }, 500); });
+        }
+      }, { passive: true });
 
       document.addEventListener('click', (e) => {
         if (!e.target.closest('[data-quality-menu]') && !e.target.closest('[data-action="toggle-video-quality-menu"]')) {
