@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Minds by SITH" />
-  <link rel="manifest" id="pwaManifest" />
-  <title>Minds by SITH — No names. No judgment. Just real talk.</title>
-  <meta name="description" content="Minds by SITH — No names. No judgment. Just real talk. A global anonymous space to share thoughts, rooms, and real conversations safely." />
+  <link rel="manifest" href="./manifest.json" id="pwaManifest" />
+  <title>Minds by SITH</title>
+  <meta name="description" content="Minds by SITH — Rooms and anonymous posts." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -275,12 +275,12 @@
     .tiktok-feed-mode > article[data-post-id] {
       scroll-snap-align: start;
       scroll-snap-stop: always;
-      box-sizing: border-box;
+      scroll-margin-top: var(--sticky-h);
       height: calc(100dvh - var(--sticky-h));
       max-height: calc(100dvh - var(--sticky-h));
       overflow: hidden;
       margin: 0 !important;
-      padding: 10px 4px 10px 4px !important;
+      padding: 10px 4px 12px 4px !important;
       display: flex;
       flex-direction: column;
       gap: 8px !important;
@@ -326,20 +326,6 @@
       max-height: 100% !important;
       object-fit: contain;
     }
-    .tiktok-feed-mode > article[data-post-id] .video-feed-wrap video[data-orient="portrait"],
-    .video-feed-wrap video[data-orient="portrait"] {
-      object-fit: cover;
-    }
-    .video-feed-wrap.is-portrait-4-5 {
-      aspect-ratio: 4 / 5;
-      width: 100%;
-      max-width: 100%;
-      margin-left: auto;
-      margin-right: auto;
-    }
-    video:fullscreen, video:-webkit-full-screen {
-      object-fit: contain !important;
-    }
     .tiktok-feed-mode > article[data-post-id] > .post-action-bar {
       flex-shrink: 0;
       position: relative;
@@ -359,23 +345,9 @@
     }
     @media (max-width: 1023px) {
       .tiktok-feed-mode > article[data-post-id] {
-        height: calc(100dvh - var(--sticky-h) - 64px - var(--safe-b));
-        max-height: calc(100dvh - var(--sticky-h) - 64px - var(--safe-b));
-        padding: 8px 0 6px 0 !important;
-      }
-      .tiktok-feed-mode > article[data-post-id] .video-feed-wrap,
-      #feedMount:not(.tiktok-feed-mode) .video-feed-wrap {
-        width: calc(100% + 2rem) !important;
-        max-width: none !important;
-        margin-left: -1rem !important;
-        margin-right: -1rem !important;
-        border-radius: 0 !important;
-        border-left: none !important;
-        border-right: none !important;
-      }
-      .tiktok-feed-mode > article[data-post-id] > .post-body-slot {
-        overflow: visible !important;
-        padding-right: 0 !important;
+        height: calc(100dvh - var(--sticky-h) - 68px - var(--safe-b));
+        max-height: calc(100dvh - var(--sticky-h) - 68px - var(--safe-b));
+        padding: 6px 0 8px 0 !important;
       }
       #feedMount:not(.tiktok-feed-mode) {
         padding-bottom: calc(88px + var(--safe-b));
@@ -560,11 +532,6 @@
           - greatBulbSvg: Matches the user's Bulb-with-S ("Great") icon
           - mindBrainSvg: Clean watermark-free Brain icon for Comments & Minds
     ===================================================================== */
-        const relatableSvg = (active = false, size = 18) => `
-      <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${active ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
-        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-      </svg>`;
-
     const greatBulbSvg = (active = false, size = 21) => {
       if (active) {
         return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" class="shrink-0 bulb-pop" aria-hidden="true">
@@ -856,12 +823,7 @@
       OWN_S: '\u2063OWN:', OWN_E: ':OWN\u2063',
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
-      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063',
-      EXP_S: '\u2063EXP:', EXP_E: ':EXP\u2063',
-      MOOD_S: '\u2063MD:', MOOD_E: ':MD\u2063',
-      JL_S: '\u2063JL\u2063',
-      SEC_S: '\u2063SEC\u2063',
-      OP_S: '\u2063OP:1:OP\u2063'
+      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063'
     };
 
     const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
@@ -958,13 +920,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
     let isLight = safeGet(KEYS.theme) === 'light';
-    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: true, videoQuality: 'auto' });
+    let prefs = loadJ(KEYS.prefs, { lang: 'en', feedMode: 'snap', dataSaver: false });
     if (prefs.feedMode !== 'scroll' && prefs.feedMode !== 'snap') prefs.feedMode = 'snap';
-    if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = true;
-    if (!['auto', '1080', '720', '360'].includes(prefs.videoQuality)) prefs.videoQuality = 'auto';
-    if (typeof prefs.videoVolume !== 'number' || !isFinite(prefs.videoVolume)) prefs.videoVolume = 1;
-    prefs.videoVolume = Math.max(0, Math.min(1, prefs.videoVolume));
-    let openQualityMenuVidId = null;
+    if (typeof prefs.dataSaver !== 'boolean') prefs.dataSaver = false;
     let pinnedPostIds = new Set(loadJ(KEYS.pinned, []));
     let loadedPhotoIds = new Set();
     let deferredInstallPrompt = null;
@@ -1066,8 +1024,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     let replyToTarget = {}; // { [postId]: { id: replyId, snippet: string } | null }
     let replyMedia = {}; // { [postId]: { blob, ext, preview, isVideo, meta } }
     let revealedCws = new Set();
-    let revealedSecrets = new Set();
-    let myRelatableReplyIds = loadJ('sith_minds_relatable_reply_ids_v1', {});
     let confirmDeletePostId = null;
     let editingPostId = null;
     let editPostDraft = '';
@@ -1078,7 +1034,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       text: typeof savedDraft.text === 'string' ? savedDraft.text : '',
       cwOpen: Boolean(savedDraft.cwOpen),
       cwText: typeof savedDraft.cwText === 'string' ? savedDraft.cwText : '',
-      is24h: false, expiryChoice: 'never', expiryCustom: '', mood: '', justListen: false, isSecret: false, allowDl: true, showMoreOpts: false,
+      is24h: false, allowDl: true, showMoreOpts: false,
       pollMode: 'none', pollOpts: ['', ''],
       img: null, vid: null, aud: null, rawAud: null,
       voiceMask: 'deep', recording: false, recSec: 0
@@ -1209,20 +1165,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           } catch { resolve(null); }
         });
       },
-      async getBlob(ref) {
-        if (!isIdbRef(ref)) return null;
-        const db = await this.open();
-        if (!db) return null;
-        return new Promise((resolve) => {
-          try {
-            const id = ref.slice(4);
-            const tx = db.transaction('blobs', 'readonly');
-            const req = tx.objectStore('blobs').get(id);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-          } catch { resolve(null); }
-        });
-      },
       async del(ref) {
         if (!isIdbRef(ref)) return;
         const cached = this.cache.get(ref);
@@ -1280,40 +1222,21 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     // Improved word-boundary safety check (prevents false positives like "upakara"/"package")
     function checkSafety(txt) {
       if (!txt) return null;
-      const raw = String(txt).replace(/[\u200B-\u200D\uFEFF\u2063]/g, '').toLowerCase();
-      // Normalize common leetspeak & obfuscation (e.g. f*u*c*k, p0rn, sh!t)
-      const norm = raw
-        .replace(/[@4]/g, 'a')
-        .replace(/3/g, 'e')
-        .replace(/[1!|]/g, 'i')
-        .replace(/0/g, 'o')
-        .replace(/[$5]/g, 's')
-        .replace(/7/g, 't')
-        .replace(/([a-z])\s*[._\-*]+\s*(?=[a-z])/g, '$1');
+      const c = txt.replace(/[\u200B-\u200D\uFEFF\u2063]/g, '').toLowerCase();
       const words = [
-        'fuck','fucking','fucker','motherfucker','shit','bitch','asshole','bastard','dick','cock','penis','vagina',
-        'pussy','cunt','slut','whore','boobs','tits','dildo','blowjob','handjob','cumshot','masturbate','masturbation',
-        'rape','rapist','incest','nigger','faggot','retard','porn','porno','pornography','xxx','xnxx','xvideos',
-        'pornhub','brazzers','redtube','youporn','spankbang','chaturbate','stripchat','cam4','onlyfans','hentai',
-        'nsfw','nude','nudes','sexvideo','sexchat','escort','prostitute','walkatha','walwela',
-        'hukanna','hukanawa','hukan','huththa','huththi','huththo','pakaya','paka','kariya','ponnaya','ponni',
-        'vesi','wesi','besi','kimba','paiya','athegahana','athey','baduwa','walvideo'
+        'fuck','fucking','fucker','shit','bitch','asshole','bastard','dick','pussy','cunt','slut','whore',
+        'nigger','faggot','retard','porn','xxx','xnxx','xvideos','pornhub','onlyfans','hentai','nsfw','blowjob','nude','nudes',
+        'hukanna','hukan','huththa','huththo','pakaya','kariya','ponnaya','vesi','wesi','balla','walwela'
       ];
-      const siUnicode = ['හුත්ත','හුත්ති','හුක','පකය','පක','කැරිය','වේසි','වෙසි','පොන්න','පයිය','කිම්බ','බඩුව','වල්කතා','වල් වීඩියෝ','සෙක්ස්'];
+      const siUnicode = ['හුත්ත','හුක','පකය','කැරිය','වේසි','පොන්න'];
       for (const w of words) {
-        const re = new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`, 'i');
-        if (re.test(raw) || re.test(norm)) {
-          return 'Explicit, abusive, or adult content is blocked automatically.';
+        if (new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`, 'i').test(c)) {
+          return 'Inappropriate or adult words are blocked automatically.';
         }
       }
-      if (/\b(18\+|nsfw|wal\s*katha|wal\s*video|athe\s*gahana|sex\s*chat|sex\s*video|free\s*nudes)\b/i.test(raw)) {
-        return 'Explicit or adult content is blocked automatically.';
-      }
-      for (const w of siUnicode) if (raw.includes(w)) return 'Explicit, abusive, or adult content is blocked automatically.';
-      if ((raw.match(/https?:\/\/[^\s]+/g) || []).length >= 2) return 'Spam guard: max 1 link per post.';
-      if (/\b(bit\.ly|tinyurl\.com|grabify|iplogger|pornhub|xvideos|xnxx|onlyfans|brazzers|chaturbate|stripchat)\b/i.test(raw)) {
-        return 'Adult, shortened, or tracking links are blocked.';
-      }
+      for (const w of siUnicode) if (c.includes(w)) return 'Inappropriate words are blocked automatically.';
+      if ((c.match(/https?:\/\/[^\s]+/g) || []).length >= 2) return 'Spam guard: max 1 link per post.';
+      if (/\b(bit\.ly|tinyurl\.com|grabify|iplogger)\b/i.test(c)) return 'Shortened/tracking links are blocked.';
       return null;
     }
 
@@ -1371,6 +1294,14 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (j === -1) return { val: null, rest: txt };
       return { val: txt.slice(i + s.length, j), rest: txt.slice(0, i) + txt.slice(j + e.length) };
     }
+    function cleanReplyText(txt) {
+      return String(txt || '')
+        .replace(/\u2063OP:[^\u2063]*?:OP\u2063/g, '')
+        .replace(/\u2063[A-Z]+:[^\u2063]*?:[A-Z]+\u2063/g, '')
+        .replace(/OP:1:OP/g, '')
+        .replace(/[\u2063\u200B]/g, '')
+        .trim();
+    }
 
     function packPostContent(text, meta) {
       let packed = text + `${TAGS.R_S}${meta.roomId || 'minds'}${TAGS.R_E}`;
@@ -1385,22 +1316,13 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           ? `${TAGS.D_S}${JSON.stringify(meta.pollOptions.slice(0, 2))}${TAGS.D_E}`
           : `${TAGS.P_S}${JSON.stringify(meta.pollOptions.slice(0, 4))}${TAGS.P_E}`;
       }
-      if (meta.mood) packed += `${TAGS.MOOD_S}${String(meta.mood).trim().slice(0,24)}${TAGS.MOOD_E}`;
-      if (meta.justListen) packed += TAGS.JL_S;
-      if (meta.isSecret) packed += TAGS.SEC_S;
-      if (meta.expiresAtMs && isFinite(meta.expiresAtMs) && meta.expiresAtMs > 0) packed += `${TAGS.EXP_S}${Math.round(meta.expiresAtMs)}${TAGS.EXP_E}`;
-      else if (meta.is24h) packed += TAGS.TTL;
+      if (meta.is24h || meta.expiresAtMs) packed += TAGS.TTL;
       return packed;
     }
 
     function parseRaw(raw, rawReplies) {
       let c = (raw.content || '').split(TAGS.TTL).join('');
       const hasMarker = (raw.content || '').includes(TAGS.TTL);
-      const expRes = extractTag(c, TAGS.EXP_S, TAGS.EXP_E); c = expRes.rest;
-      const moodRes = extractTag(c, TAGS.MOOD_S, TAGS.MOOD_E); c = moodRes.rest;
-      const hasJustListen = c.includes(TAGS.JL_S); if (hasJustListen) c = c.split(TAGS.JL_S).join('');
-      const hasSecret = c.includes(TAGS.SEC_S); if (hasSecret) c = c.split(TAGS.SEC_S).join('');
-      const customExpMs = expRes.val ? Number(expRes.val) : NaN;
       const rd = extractTag(c, TAGS.RD_S, TAGS.RD_E);
       if (rd.val) { try { const obj = JSON.parse(rd.val); if (obj?.id && obj?.name) return { isRoom: true, created_at: raw.created_at, room: obj }; } catch {} }
       const aud = extractTag(c, TAGS.A_S, TAGS.A_E); c = aud.rest;
@@ -1416,7 +1338,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const photoUrl = raw.photo_url || (media && !isVideoUrl(media) && !media.includes('#sith-audio') ? media.split('#')[0] : null);
       const videoUrl = raw.video_url || (isVideoUrl(media) ? media.split('#')[0] : null);
       const audioUrl = raw.audio_url || aud.val || (media.includes('#sith-audio') ? media.split('#')[0] : null);
-      const replies = [], pollVotes = pollOptions ? new Array(pollOptions.length).fill(0) : [], reactions = { great: 0, relatable: 0 };
+      const replies = [], pollVotes = pollOptions ? new Array(pollOptions.length).fill(0) : [], reactions = { great: 0 };
 
       (rawReplies || []).forEach(r => {
         const rc = r.content || '';
@@ -1425,15 +1347,11 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const idx = parseInt(rc.slice(TAGS.V_S.length, -TAGS.V_E.length), 10);
           if (!isNaN(idx) && pollVotes[idx] !== undefined) pollVotes[idx]++;
         } else if (rc.startsWith(TAGS.RX_S) && rc.endsWith(TAGS.RX_E)) {
-          const rxKind = rc.slice(TAGS.RX_S.length, -TAGS.RX_E.length).trim().toLowerCase();
-          if (rxKind === 'relatable') reactions.relatable++;
-          else reactions.great++;
+          reactions.great++;
         } else {
-          const isOpReply = rc.includes(TAGS.OP_S);
-          const rcClean = isOpReply ? rc.split(TAGS.OP_S).join('') : rc;
-          const pr = extractTag(rcClean, TAGS.PR_S, TAGS.PR_E);
+          const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
           const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
-          replies.push({ ...r, isOp: isOpReply, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
+          replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cleanReplyText(cm.rest) });
         }
       });
       const colLikes = Number(raw.likes_count ?? raw.likes ?? 0);
@@ -1448,14 +1366,11 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           isMine: myPostIds.has(raw.id),
           photoUrl, videoUrl, audioUrl,
           contentWarning: raw.content_warning || cw.val || null,
-          mood: moodRes.val || null,
-          justListen: hasJustListen,
-          isSecret: hasSecret,
           pollOptions, pollMode, pollVotes, reactions,
           views: raw.views || 0,
           reports: raw.reports || 0,
           status: (raw.status === 'removed' ? 'removed' : (raw.status === 'review' || (raw.reports || 0) >= 5) ? 'review' : 'active'),
-          expiresAtMs: raw.expires_at ? new Date(raw.expires_at).getTime() : (isFinite(customExpMs) && customExpMs > 0 ? customExpMs : (hasMarker ? new Date(raw.created_at).getTime() + 86400000 : null)),
+          expiresAtMs: raw.expires_at ? new Date(raw.expires_at).getTime() : (hasMarker ? new Date(raw.created_at).getTime() + 86400000 : null),
           created_at: raw.created_at,
           edited_at: raw.edited_at || null,
           postedAsOwner: Boolean(raw.posted_as_owner) || own.val === '1',
@@ -1585,90 +1500,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         isLoadingMore = false;
         renderMain();
       }
-    }
-
-    function stripCloudinaryVideoTransform(url) {
-      if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return url;
-      return url.replace(/\/video\/upload\/(?:[^/]*(?:w_\d+|c_limit|q_auto|vc_auto|f_auto|f_mp4)[^/]*)\//, '/video/upload/');
-    }
-
-    function resolveAutoVideoTier() {
-      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      if (conn) {
-        const eff = String(conn.effectiveType || '').toLowerCase();
-        const dl = Number(conn.downlink || 0);
-        if (conn.saveData || eff === 'slow-2g' || eff === '2g' || eff === '3g' || (dl > 0 && dl < 1.5)) return '360';
-        if (eff === '4g' && dl >= 5 && !(prefs && prefs.dataSaver)) return '720';
-      }
-      return 'auto-default'; // Crisp 640p VP9/AV1 default when speed API is unavailable (e.g. iOS Safari)
-    }
-
-    function optimizeCloudinaryVideoUrl(url, forceTier) {
-      if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return url;
-      if (/\/video\/upload\/[^/]*so_0/.test(url)) return url; // Leave poster URLs untouched
-      const clean = stripCloudinaryVideoTransform(url);
-      const selected = forceTier || (prefs && prefs.videoQuality) || 'auto';
-      const tier = selected === 'auto' ? resolveAutoVideoTier() : selected;
-      let tx = 'w_640,c_limit,q_auto:good,vc_auto,f_auto:video';
-      if (tier === '1080') tx = 'w_1080,c_limit,q_auto:good,vc_auto,f_auto:video';
-      else if (tier === '720') tx = 'w_720,c_limit,q_auto:good,vc_auto,f_auto:video';
-      else if (tier === '360') tx = 'w_480,c_limit,q_auto:eco,vc_auto,f_auto:video';
-      return clean.replace('/video/upload/', `/video/upload/${tx}/`);
-    }
-
-    function applyVideoQualitySelection(q, triggerVidId) {
-      if (!['auto', '1080', '720', '360'].includes(q)) return;
-      prefs.videoQuality = q;
-      saveJ(KEYS.prefs, prefs);
-      openQualityMenuVidId = null;
-
-      // Close all open quality menus & refresh active states cleanly without interrupting playback
-      document.querySelectorAll('[data-quality-menu]').forEach(m => m.classList.add('hidden'));
-      document.querySelectorAll('[data-quality-badge-label]').forEach(el => {
-        el.textContent = q === 'auto' ? '' : `${q}p`;
-        el.classList.toggle('hidden', q === 'auto');
-      });
-      document.querySelectorAll('[data-action="set-video-quality"]').forEach(btn => {
-        const isOn = btn.dataset.quality === q;
-        btn.classList.toggle('text-[#fad000]', isOn);
-        btn.classList.toggle('bg-white/10', isOn);
-        btn.classList.toggle('text-white/90', !isOn);
-        const ck = btn.querySelector('[data-q-check]');
-        if (ck) ck.classList.toggle('hidden', !isOn);
-      });
-
-      // Seamlessly swap src on videos preserving currentTime & play/pause state
-      document.querySelectorAll('video[data-feed-video="1"]').forEach(v => {
-        const raw = v.dataset.rawVideoSrc || v.dataset.videoSrc || v.getAttribute('src') || '';
-        if (!raw || !raw.includes('res.cloudinary.com')) return;
-        const nextUrl = optimizeCloudinaryVideoUrl(raw, q);
-        v.dataset.videoSrc = nextUrl;
-        const currentAttr = v.getAttribute('src') || '';
-        if (currentAttr && currentAttr !== nextUrl) {
-          const t = v.currentTime || 0;
-          const wasPlaying = !v.paused && !v.ended;
-          v.src = nextUrl;
-          const restore = () => {
-            v.removeEventListener('loadedmetadata', restore);
-            try { if (t > 0 && isFinite(v.duration)) v.currentTime = Math.min(t, Math.max(0, v.duration - 0.1)); } catch {}
-            if (wasPlaying) playVideoSafely(v);
-          };
-          v.addEventListener('loadedmetadata', restore);
-          v.load();
-        }
-      });
-
-      const labelMap = { auto: 'Auto (Speed / 640p)', '1080': '1080p', '720': '720p', '360': '360p (Low Data)' };
-      toast(`Video quality: ${labelMap[q] || q}`);
-    }
-
-    function optimizeCloudinaryPhotoUrl(url, maxW) {
-      if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url;
-      if (/\/image\/upload\/[^/]*(q_auto|f_auto|w_\d+)/.test(url)) return url;
-      const saveData = Boolean(prefs && prefs.dataSaver);
-      const w = maxW || (saveData ? 720 : 1200);
-      const q = saveData ? 'q_auto:eco' : 'q_auto:good';
-      return url.replace('/image/upload/', `/image/upload/w_${w},c_limit,${q},f_auto/`);
     }
 
     async function uploadMedia(blob, folder, ext) {
@@ -1869,192 +1700,14 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       });
     }
 
-    const OFFLINE_VID_CACHE = 'minds-offline-videos-v1';
-    const OFFLINE_VID_META_KEY = 'sith_minds_offline_vid_meta_v1';
-    const OFFLINE_VID_TTL_MS = 24 * 60 * 60 * 1000; // Auto-delete cached offline videos after 1 day
-    const _offlineCachingSet = new Set();
-    const _offlineBlobUrlMap = new Map();
-
-    function loadOfflineVidMeta() {
-      try { return JSON.parse(localStorage.getItem(OFFLINE_VID_META_KEY) || '{}') || {}; } catch { return {}; }
-    }
-    function saveOfflineVidMeta(m) {
-      try { localStorage.setItem(OFFLINE_VID_META_KEY, JSON.stringify(m)); } catch {}
-    }
-
-    async function cleanupExpiredOfflineVideos() {
-      if (!('caches' in window)) return;
-      try {
-        const meta = loadOfflineVidMeta();
-        const now = Date.now();
-        const cache = await caches.open(OFFLINE_VID_CACHE);
-        let changed = false;
-        for (const [url, ts] of Object.entries(meta)) {
-          if (!ts || (now - Number(ts)) > OFFLINE_VID_TTL_MS) {
-            await cache.delete(url).catch(() => {});
-            const oldBlob = _offlineBlobUrlMap.get(url);
-            if (oldBlob) { try { URL.revokeObjectURL(oldBlob); } catch {} _offlineBlobUrlMap.delete(url); }
-            delete meta[url];
-            changed = true;
-          }
-        }
-        if (changed) saveOfflineVidMeta(meta);
-      } catch {}
-    }
-
-    async function getOfflineVideoBlobUrl(url) {
-      if (!url || !/^https?:\/\//i.test(url) || !('caches' in window)) return null;
-      if (_offlineBlobUrlMap.has(url)) return _offlineBlobUrlMap.get(url);
-      try {
-        const meta = loadOfflineVidMeta();
-        const ts = Number(meta[url] || 0);
-        if (!ts || (Date.now() - ts) > OFFLINE_VID_TTL_MS) return null;
-        const cache = await caches.open(OFFLINE_VID_CACHE);
-        const res = await cache.match(url);
-        if (!res) return null;
-        const blob = await res.blob();
-        if (!blob || blob.size === 0) return null;
-        const bUrl = URL.createObjectURL(blob);
-        _offlineBlobUrlMap.set(url, bUrl);
-        return bUrl;
-      } catch { return null; }
-    }
-
-    async function cacheVideoForOffline(url) {
-      if (!url || !/^https?:\/\//i.test(url) || !('caches' in window) || !navigator.onLine) return;
-      if (_offlineCachingSet.has(url)) return;
-      try {
-        const meta = loadOfflineVidMeta();
-        const ts = Number(meta[url] || 0);
-        if (ts && (Date.now() - ts) <= OFFLINE_VID_TTL_MS) return; // Already cached & fresh (<24h)
-        _offlineCachingSet.add(url);
-        if (navigator.storage && typeof navigator.storage.persist === 'function') {
-          navigator.storage.persist().catch(() => {});
-        }
-        const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
-        if (!res || !res.ok) return;
-        const cache = await caches.open(OFFLINE_VID_CACHE);
-        await cache.put(url, res.clone());
-        meta[url] = Date.now();
-        saveOfflineVidMeta(meta);
-      } catch {
-        // Silently ignore quota full / CORS / network errors so playback & uploads are never affected
-      } finally {
-        _offlineCachingSet.delete(url);
-      }
-    }
-
     function ensureVideoSrc(vid) {
       if (!vid) return;
       const lazySrc = vid.getAttribute('data-video-src');
-      if (!lazySrc) return;
-      if (!vid.dataset.offlineBound) {
-        vid.dataset.offlineBound = '1';
-        vid.addEventListener('playing', () => {
-          const rawUrl = vid.getAttribute('data-video-src');
-          if (rawUrl && /^https?:\/\//i.test(rawUrl)) cacheVideoForOffline(rawUrl);
-        });
+      if (lazySrc && !vid.getAttribute('src')) {
+        vid.setAttribute('src', lazySrc);
+        vid.load();
       }
-      if (vid.getAttribute('src')) return;
-      // Check cached offline copy first (0 MB mobile data, works completely offline)
-      getOfflineVideoBlobUrl(lazySrc).then(bUrl => {
-        if (bUrl && !vid.getAttribute('src')) {
-          vid.setAttribute('src', bUrl);
-          vid.load();
-        } else if (!vid.getAttribute('src')) {
-          vid.setAttribute('src', lazySrc);
-          vid.load();
-        }
-      }).catch(() => {
-        if (!vid.getAttribute('src')) {
-          vid.setAttribute('src', lazySrc);
-          vid.load();
-        }
-      });
     }
-
-    // Run 1-day auto-cleanup on load & every 30 minutes
-    cleanupExpiredOfflineVideos();
-    setInterval(cleanupExpiredOfflineVideos, 30 * 60 * 1000);
-
-    let _syncingPending = false;
-    async function syncPendingLocalPosts() {
-      if (_syncingPending || !navigator.onLine || !sb) return;
-      const pending = posts.filter(p => String(p.id).startsWith('local-') && p.status === 'active');
-      if (!pending.length) return;
-      _syncingPending = true;
-      let syncedCount = 0;
-      try {
-        for (const p of pending) {
-          let photoUrl = (p.photoUrl && /^https?:\/\//i.test(p.photoUrl)) ? p.photoUrl : null;
-          let videoUrl = (p.videoUrl && /^https?:\/\//i.test(p.videoUrl)) ? p.videoUrl : null;
-          let audioUrl = (p.audioUrl && /^https?:\/\//i.test(p.audioUrl)) ? p.audioUrl : null;
-
-          if (!photoUrl && p.photoRef) {
-            const b = await MediaStore.getBlob(p.photoRef);
-            if (!b) continue;
-            const ext = (b.type && b.type.includes('png')) ? 'png' : ((b.type && b.type.includes('webp')) ? 'webp' : 'jpg');
-            photoUrl = await uploadMedia(b, 'photos', ext);
-            if (!photoUrl) continue;
-          }
-          if (!videoUrl && p.videoRef) {
-            const b = await MediaStore.getBlob(p.videoRef);
-            if (!b || b.size > 50 * 1024 * 1024) continue; // Keep >50MB local safely
-            const ext = (b.type && b.type.includes('webm')) ? 'webm' : ((b.type && b.type.includes('quicktime')) ? 'mov' : 'mp4');
-            videoUrl = await uploadMedia(b, 'videos', ext);
-            if (!videoUrl) continue;
-          }
-          if (!audioUrl && p.audioRef) {
-            const b = await MediaStore.getBlob(p.audioRef);
-            if (!b) continue;
-            const ext = (b.type && b.type.includes('wav')) ? 'wav' : 'webm';
-            audioUrl = await uploadMedia(b, 'audio', ext);
-            if (!audioUrl) continue;
-          }
-
-          const packed = packPostContent(p.displayContent || '', {
-            roomId: p.roomId || 'minds',
-            contentWarning: p.contentWarning || null,
-            mood: p.mood || null,
-            justListen: Boolean(p.justListen),
-            isSecret: Boolean(p.isSecret),
-            postedAsOwner: Boolean(p.postedAsOwner),
-            allowDownload: p.allowDownload !== false,
-            audioUrl, photoUrl, videoUrl,
-            pollOptions: p.pollOptions || null,
-            pollMode: p.pollMode === 'duel' ? 'duel' : 'poll',
-            expiresAtMs: p.expiresAtMs || null
-          });
-          const legacyMedia = videoUrl ? `${videoUrl}#sith-video` : (photoUrl || (audioUrl ? `${audioUrl}#sith-audio` : null));
-          const { data, error } = await sb.from('posts').insert([{ content: packed, image_url: (legacyMedia && legacyMedia.startsWith('http')) ? legacyMedia : null }]).select().single();
-          if (error || !data) continue;
-
-          if (p.photoRef) MediaStore.del(p.photoRef);
-          if (p.videoRef) MediaStore.del(p.videoRef);
-          if (p.audioRef) MediaStore.del(p.audioRef);
-          myPostIds.delete(p.id);
-          myPostIds.add(data.id);
-          saveJ(KEYS.myPosts, [...myPostIds]);
-          const parsed = parseRaw(data, []).post;
-          const idx = posts.findIndex(x => x.id === p.id);
-          if (idx !== -1) posts[idx] = parsed;
-          syncedCount++;
-        }
-        if (syncedCount > 0) {
-          saveLocalPosts();
-          renderAll();
-          toast(syncedCount === 1 ? 'Offline post uploaded! Now visible to everyone.' : `${syncedCount} offline posts uploaded!`, 'ok');
-        }
-      } catch {}
-      finally { _syncingPending = false; }
-    }
-
-    window.addEventListener('online', () => {
-      toast('Back online — syncing pending uploads…', 'ok');
-      setTimeout(syncPendingLocalPosts, 800);
-    });
-    setTimeout(syncPendingLocalPosts, 3500);
-
 
     function updatePlayBadge(vidId, paused) {
       if (!vidId) return;
@@ -2064,40 +1717,17 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function playVideoSafely(vid) {
       if (!vid) return;
-      const runPlay = () => {
-        pauseAllOtherVideos(vid);
-        try { vid.volume = Math.max(0, Math.min(1, prefs.videoVolume ?? 1)); } catch {}
-        vid.muted = videosMuted;
-        const p = vid.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            vid.muted = true;
-            vid.play().catch(() => { updatePlayBadge(vid.id, true); });
-          });
-        }
-        updatePlayBadge(vid.id, false);
-      };
-      if (vid.getAttribute('src')) {
-        ensureVideoSrc(vid);
-        runPlay();
-        return;
-      }
-      const lazySrc = vid.getAttribute('data-video-src');
-      if (!lazySrc) return;
       ensureVideoSrc(vid);
-      getOfflineVideoBlobUrl(lazySrc).then(bUrl => {
-        if (!vid.getAttribute('src')) {
-          vid.setAttribute('src', bUrl || lazySrc);
-          vid.load();
-        }
-        runPlay();
-      }).catch(() => {
-        if (!vid.getAttribute('src')) {
-          vid.setAttribute('src', lazySrc);
-          vid.load();
-        }
-        runPlay();
-      });
+      pauseAllOtherVideos(vid);
+      vid.muted = videosMuted;
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => { updatePlayBadge(vid.id, true); });
+        });
+      }
+      updatePlayBadge(vid.id, false);
     }
 
     function syncActiveFeedVideo() {
@@ -2124,14 +1754,15 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
       if (!activeCard) { pauseAllOtherVideos(null); return; }
       const pid = activeCard.dataset.postId;
-      if (typeof markPostSeen === 'function') markPostSeen(pid);
       const activeVid = openReplies.has(pid)
         ? activeCard.querySelector('.pip-mini-vid video')
         : activeCard.querySelector('video[data-feed-video]');
 
       if (activeVid) {
-        if (window._photoAutoScrollTimer) { clearTimeout(window._photoAutoScrollTimer); window._photoAutoScrollTimer = null; window._photoAutoScrollPid = null; }
-        if (activeVid.dataset.userPaused === '1') {
+        if (prefs.dataSaver && activeVid.dataset.userLoaded !== '1') {
+          pauseAllOtherVideos(activeVid);
+          updatePlayBadge(activeVid.id, true);
+        } else if (activeVid.dataset.userPaused === '1') {
           ensureVideoSrc(activeVid);
           pauseAllOtherVideos(activeVid);
           updatePlayBadge(activeVid.id, true);
@@ -2142,27 +1773,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
       } else {
         pauseAllOtherVideos(null);
-        // Auto-scroll photo posts after 30s so the feed never stalls on a photo
-        const hasPhoto = Boolean(activeCard.querySelector('img[data-action="media-tap"]'));
-        if (hasPhoto && !openReplies.has(pid) && !isModalOpen()) {
-          if (window._photoAutoScrollPid !== pid) {
-            if (window._photoAutoScrollTimer) clearTimeout(window._photoAutoScrollTimer);
-            window._photoAutoScrollPid = pid;
-            window._photoAutoScrollTimer = setTimeout(() => {
-              window._photoAutoScrollTimer = null;
-              if (window._photoAutoScrollPid !== pid || isModalOpen() || openReplies.has(pid)) return;
-              let next = activeCard.nextElementSibling;
-              while (next && !(next.tagName === 'ARTICLE' && next.hasAttribute('data-post-id'))) {
-                next = next.nextElementSibling;
-              }
-              if (next) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 30000);
-          }
-        } else if (window._photoAutoScrollTimer) {
-          clearTimeout(window._photoAutoScrollTimer);
-          window._photoAutoScrollTimer = null;
-          window._photoAutoScrollPid = null;
-        }
       }
     }
 
@@ -2257,100 +1867,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !isRemovedRoom(getRoom(p.roomId)) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
     };
 
-    /* Personalized "For You" Algorithm & Daily Visit Streak (per-device) */
-    const ALGO_KEY = 'sith_minds_algo_profile_v1';
-    const STREAK_KEY = 'sith_minds_streak_v1';
-    let algoProfile = (() => {
-      const def = {
-        seed: Math.floor(Math.random() * 100000),
-        rooms: {}, moods: {}, media: { video: 0, photo: 0, text: 0 },
-        seen: {}
-      };
-      try {
-        const saved = JSON.parse(localStorage.getItem(ALGO_KEY) || 'null');
-        return saved ? { ...def, ...saved, rooms: saved.rooms || {}, moods: saved.moods || {}, media: { ...def.media, ...(saved.media || {}) }, seen: saved.seen || {} } : def;
-      } catch { return def; }
-    })();
-
-    function saveAlgoProfile() {
-      try {
-        // Cap seen history to 400 recent entries so localStorage stays tiny
-        const entries = Object.entries(algoProfile.seen || {});
-        if (entries.length > 400) {
-          entries.sort((a, b) => Number(b[1]) - Number(a[1]));
-          algoProfile.seen = Object.fromEntries(entries.slice(0, 300));
-        }
-        localStorage.setItem(ALGO_KEY, JSON.stringify(algoProfile));
-      } catch {}
-    }
-
-    function trackAlgoSignal(pid, weight) {
-      const p = posts.find(x => x.id === pid);
-      if (!p) return;
-      const rKey = String(p.roomId || 'minds');
-      algoProfile.rooms[rKey] = Math.min(40, (algoProfile.rooms[rKey] || 0) + weight);
-      if (p.mood) algoProfile.moods[p.mood] = Math.min(40, (algoProfile.moods[p.mood] || 0) + weight);
-      const mType = p.videoUrl ? 'video' : (p.photoUrl ? 'photo' : 'text');
-      algoProfile.media[mType] = Math.min(40, (algoProfile.media[mType] || 0) + weight * 0.6);
-      algoProfile.seen[p.id] = Date.now();
-      saveAlgoProfile();
-    }
-
-    function markPostSeen(pid) {
-      if (!pid || algoProfile.seen[pid]) return;
-      algoProfile.seen[pid] = Date.now();
-      saveAlgoProfile();
-    }
-
-    function computeForYouScore(p) {
-      const ageHrs = Math.max(0.1, (Date.now() - new Date(p.created_at).getTime()) / 3600000);
-      const isSeen = Boolean(algoProfile.seen && algoProfile.seen[p.id]);
-      const unseenBonus = isSeen ? 0 : 35;
-      const roomAff = (algoProfile.rooms[p.roomId] || 0) * 1.4;
-      const moodAff = p.mood ? (algoProfile.moods[p.mood] || 0) * 1.5 : 0;
-      const mType = p.videoUrl ? 'video' : (p.photoUrl ? 'photo' : 'text');
-      const mediaAff = (algoProfile.media[mType] || 0) * 0.8;
-      const followBoost = followedRoomIds.has(p.roomId) ? 12 : 0;
-      const engage = (p.views || 0) * 0.15 + (p.reactions?.great || 0) * 4 + (p.reactions?.relatable || 0) * 5 + ((p.replies && p.replies.length) || 0) * 6;
-      const hotScore = engage / Math.pow(ageHrs + 2, 1.15);
-      // Small deterministic per-user jitter so different visitors see different order
-      let h = Number(algoProfile.seed || 7);
-      const s = String(p.id);
-      for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
-      const jitter = (h % 100) / 20; // 0.0 .. 4.95
-      return unseenBonus + roomAff + moodAff + mediaAff + followBoost + hotScore + jitter;
-    }
-
-    function updateDailyStreak() {
-      try {
-        const today = new Date().toISOString().slice(0, 10);
-        const raw = JSON.parse(localStorage.getItem(STREAK_KEY) || 'null') || { count: 0, lastDay: '' };
-        if (raw.lastDay === today) return raw.count || 1;
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        const count = raw.lastDay === yesterday ? ((raw.count || 0) + 1) : 1;
-        localStorage.setItem(STREAK_KEY, JSON.stringify({ count, lastDay: today }));
-        return count;
-      } catch { return 1; }
-    }
-    const dailyStreakCount = updateDailyStreak();
-
     function getFilteredFeed() {
       let list = getActivePosts();
-      // Deduplicate by post ID and by normalized video URL so the same video never appears twice
-      const _seenIds = new Set();
-      const _seenVidUrls = new Set();
-      list = list.filter(p => {
-        if (!p || _seenIds.has(p.id)) return false;
-        _seenIds.add(p.id);
-        const vRaw = (typeof p.videoUrl === 'string' && p.videoUrl.startsWith('http'))
-          ? stripCloudinaryVideoTransform(p.videoUrl).split('?')[0].split('#')[0].trim().toLowerCase()
-          : '';
-        if (vRaw) {
-          if (_seenVidUrls.has(vRaw)) return false;
-          _seenVidUrls.add(vRaw);
-        }
-        return true;
-      });
       if (activeRoomId) list = list.filter(p => p.roomId === activeRoomId);
       else if (nav === 'minds') list = list.filter(p => p.roomId === 'minds');
       else if (nav === 'profile') {
@@ -2380,13 +1898,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           if (pb !== pa) return pb - pa;
         }
         if (nav === 'trending') {
-          const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4 + (a.reactions?.relatable || 0) * 5;
-          const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4 + (b.reactions?.relatable || 0) * 5;
+          const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4;
+          const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4;
           if (sbS !== sa) return sbS - sa;
-        } else if (nav === 'home' && !activeRoomId && !searchQuery.trim()) {
-          const fa = computeForYouScore(a);
-          const fb = computeForYouScore(b);
-          if (Math.abs(fb - fa) > 0.01) return fb - fa;
         }
         return new Date(b.created_at) - new Date(a.created_at);
       });
@@ -2418,7 +1932,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                   <span class="text-[17px] font-extrabold tracking-[0.06em] text-main">Minds</span>
                   <span class="text-[10px] font-bold tracking-[0.14em] text-accent-label uppercase">SITH</span>
                 </div>
-                <span class="text-[10px] font-medium text-dim tracking-wide">No names. No judgment.</span>${dailyStreakCount >= 2 ? `<span class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[9.5px] font-extrabold w-fit">${dailyStreakCount}d streak</span>` : ''}
+                <span class="text-[10.5px] font-medium text-dim tracking-wide">Community</span>
               </div>
             </div>
           </button>
@@ -2565,27 +2079,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <button type="button" data-action="start-mic" class="h-9 px-3 rounded-xl surface-elevated hover:text-rose-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('mic','w-4 h-4')}<span>Voice</span></button>
             <button type="button" data-action="comp-mode-poll" class="h-9 px-3 rounded-xl surface-elevated hover:text-accent-label flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('barChart','w-4 h-4')}<span>Poll</span></button>
             <button type="button" data-action="comp-mode-duel" class="h-9 px-3 rounded-xl surface-elevated hover:text-orange-400 flex items-center gap-1.5 text-xs font-semibold text-sub cursor-pointer">${ic('swords','w-4 h-4')}<span>This or That</span></button>
-            <label class="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold ${(compState.expiryChoice && compState.expiryChoice !== 'never') ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] text-sub'}">
-              ${ic('clock','w-3.5 h-3.5')}
-              <select id="compExpirySelect" aria-label="Auto-delete timer" class="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer">
-                <option value="never" ${(compState.expiryChoice||'never')==='never'?'selected':''} class="bg-[#11141b] text-white">Keep forever</option>
-                <option value="24h" ${compState.expiryChoice==='24h'?'selected':''} class="bg-[#11141b] text-white">Delete in 24h</option>
-                <option value="3d" ${compState.expiryChoice==='3d'?'selected':''} class="bg-[#11141b] text-white">Delete in 3 days</option>
-                <option value="7d" ${compState.expiryChoice==='7d'?'selected':''} class="bg-[#11141b] text-white">Delete in 7 days</option>
-                <option value="30d" ${compState.expiryChoice==='30d'?'selected':''} class="bg-[#11141b] text-white">Delete in 30 days</option>
-                <option value="custom" ${compState.expiryChoice==='custom'?'selected':''} class="bg-[#11141b] text-white">Custom date…</option>
-              </select>
-            </label>
-            ${compState.expiryChoice==='custom' ? `<input id="compExpiryCustom" type="datetime-local" value="${esc(compState.expiryCustom||'')}" aria-label="Custom expiry date" class="h-9 px-2.5 rounded-xl surface-elevated border border-[var(--accent)] text-xs text-main focus:outline-none" />` : ''}
+            <button type="button" data-action="comp-toggle-24h" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.is24h?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'border-[var(--border-subtle)] text-sub'}">24h Only</button>
             <button type="button" data-action="comp-toggle-cw" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.cwOpen?'border-amber-500/60 bg-amber-500/10 text-amber-label':'border-[var(--border-subtle)] text-sub'}">Warning</button>
-            <label class="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border text-xs font-semibold ${compState.mood ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-[var(--border-subtle)] text-sub'}">
-              <select id="compMoodSelect" aria-label="Post mood" class="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer">
-                <option value="" ${!compState.mood?'selected':''} class="bg-[#11141b] text-white">No mood</option>
-                ${['Confession','Need Advice','Just Venting','Late Night','Funny'].map(m => `<option value="${m}" ${compState.mood===m?'selected':''} class="bg-[#11141b] text-white">${m}</option>`).join('')}
-              </select>
-            </label>
-            <button type="button" data-action="comp-toggle-just-listen" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.justListen?'border-sky-400/70 bg-sky-500/15 text-sky-300':'border-[var(--border-subtle)] text-sub'}">Just Listen</button>
-            <button type="button" data-action="comp-toggle-secret" class="px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${compState.isSecret?'border-purple-400/70 bg-purple-500/15 text-purple-300':'border-[var(--border-subtle)] text-sub'}">Blur Secret</button>
           </div>` : ''}
 
           <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 relative flex-wrap">
@@ -2623,18 +2118,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
       const cw = mountEl.querySelector('#cwInput');
       if (cw) cw.oninput = (e) => { compState.cwText = e.target.value; saveDraftNow(); };
-      const expSel = document.getElementById('compExpirySelect');
-      if (expSel) expSel.onchange = (e) => {
-        compState.expiryChoice = e.target.value;
-        compState.is24h = (e.target.value === '24h');
-        refreshActiveComposer();
-      };
-      const expCust = document.getElementById('compExpiryCustom');
-      const moodSel = document.getElementById('compMoodSelect');
-      if (moodSel) moodSel.onchange = (e) => { compState.mood = e.target.value; refreshActiveComposer(); };
-      if (expCust) expCust.onchange = (e) => {
-        compState.expiryCustom = e.target.value;
-      };
       mountEl.querySelectorAll('[data-poll-idx]').forEach(el => {
         el.oninput = (e) => { compState.pollOpts[Number(el.dataset.pollIdx)] = e.target.value; };
       });
@@ -2680,7 +2163,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const poster = (mediaUrl.includes('res.cloudinary.com') && mediaUrl.includes('/video/upload/'))
           ? mediaUrl.replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_480/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2')
           : '';
-        return `<div class="mt-1.5 rounded-xl overflow-hidden bg-black/80 max-w-[260px]"><video src="${esc(optimizeCloudinaryVideoUrl(mediaUrl))}" ${poster ? `poster="${esc(poster)}"` : ''} controls playsinline webkit-playsinline preload="none" class="w-full max-h-[240px] object-contain"></video></div>`;
+        return `<div class="mt-1.5 rounded-xl overflow-hidden bg-black/80 max-w-[260px]"><video src="${esc(mediaUrl)}" ${poster ? `poster="${esc(poster)}"` : ''} controls playsinline webkit-playsinline preload="none" class="w-full max-h-[240px] object-contain"></video></div>`;
       }
       return `<div class="mt-1.5"><img src="${esc(mediaUrl)}" alt="Comment attachment" loading="lazy" data-action="preview-reply-img" data-img-url="${esc(mediaUrl)}" class="max-h-48 max-w-[260px] rounded-xl object-contain bg-black/30 cursor-pointer border border-[var(--border-subtle)]" /></div>`;
     }
@@ -2772,27 +2255,24 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (!children.length) return '';
       return children.map(rp => {
         const subHtml = depth < 3 ? renderReplyTree(post, rp.id, depth + 1) : '';
-        const isMindsPost = post.roomId === 'minds';
-        const alias = isMindsPost
-          ? { name: 'Minds', color: 'var(--accent)', initials: 'M' }
-          : getAnonAlias(post.id, rp.id);
+        const cleanTxt = cleanReplyText(rp.content);
         return `
           <div class="space-y-1.5">
             <div class="surface-elevated rounded-xl p-3 text-xs space-y-1.5">
               <div class="flex justify-between items-center gap-2">
                 <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-extrabold text-[#090b0f] shrink-0" style="background:${alias.color}">${esc(alias.initials)}</span>
-                  <strong class="text-main">${esc(alias.name)}</strong>
+                  ${mindsAvatarHtml('sm')}
+                  <strong class="text-main">Minds</strong>
                   <span class="text-dim font-mono-code">${timeAgo(rp.created_at)}</span>
                 </div>
                 <div class="flex items-center gap-2">
                   <button type="button" data-action="toggle-reply-great" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" title="Great comment" aria-label="Great comment" class="inline-flex items-center gap-0.5 text-[11px] font-bold cursor-pointer ${myLikedReplies.has(rp.id) ? 'text-accent-label' : 'text-dim hover:text-main'}">${greatBulbSvg(myLikedReplies.has(rp.id), 14)}</button>
-                  ${!isCurfew() ? `<button type="button" data-action="set-reply-target" data-post-id="${esc(post.id)}" data-reply-id="${esc(depth >= 3 ? (parentId || rp.id) : rp.id)}" data-snippet="${esc((rp.content||'').slice(0,40))}" class="text-[11px] font-semibold text-accent-label hover:underline flex items-center gap-1 cursor-pointer">${ic('reply','w-3 h-3')}Reply</button>` : ''}
+                  ${!isCurfew() ? `<button type="button" data-action="set-reply-target" data-post-id="${esc(post.id)}" data-reply-id="${esc(depth >= 3 ? (parentId || rp.id) : rp.id)}" data-snippet="${esc((cleanTxt||'').slice(0,40))}" class="text-[11px] font-semibold text-accent-label hover:underline flex items-center gap-1 cursor-pointer">${ic('reply','w-3 h-3')}Reply</button>` : ''}
                   ${!myReplyIds.has(rp.id) ? `<button type="button" data-action="report-reply" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" title="Report comment" aria-label="Report comment" class="text-dim hover:text-rose-label cursor-pointer">${ic('flag','w-3.5 h-3.5')}</button>` : ''}
                   ${myReplyIds.has(rp.id) ? `<button type="button" data-action="delete-reply" data-post-id="${esc(post.id)}" data-reply-id="${esc(rp.id)}" aria-label="Delete reply" class="text-dim hover:text-rose-label cursor-pointer">${ic('trash','w-3.5 h-3.5')}</button>` : ''}
                 </div>
               </div>
-              ${rp.content ? `<p class="text-[14px] text-sub whitespace-pre-wrap break-words">${renderRichText(rp.content)}</p>` : ''}
+              ${cleanTxt ? `<p class="text-[14px] text-sub whitespace-pre-wrap break-words">${renderRichText(cleanTxt)}</p>` : ''}
               ${renderReplyMediaHtml(rp.mediaUrl, rp.id)}
             </div>
             ${subHtml ? `<div class="reply-children space-y-1.5">${subHtml}</div>` : ''}
@@ -2852,7 +2332,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (!p) return;
       const isExp = openReplies.has(pid);
       const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\\"');
-      const videoSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
+      const videoSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
       const origVidId = 'vid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
       const pipVidId = 'pipvid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
       const oldOrigVid = document.getElementById(origVidId);
@@ -2928,9 +2408,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const canSeeCounts = isOwner || p.isMine;
       const canDelete = p.isMine || isOwner;
       const cwHidden = p.contentWarning && !revealedCws.has(p.id);
-      const secHidden = Boolean(p.isSecret) && !revealedSecrets.has(p.id);
-      const likedRelatable = (myReacts[p.id] || []).includes('relatable');
-      const relatableCount = p.reactions?.relatable || 0;
       const allowDl = p.allowDownload !== false;
       const totalVotes = (p.pollVotes || []).reduce((a, b) => a + b, 0);
       const myVote = myVotes[p.id];
@@ -2947,8 +2424,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         ? `<button type="button" data-action="enter-room" data-room-id="${esc(r.id)}" aria-label="Open ${esc(r.name)}" class="w-9 h-9 rounded-full overflow-hidden border-2 border-[var(--accent)] shrink-0 bg-[var(--bg-elevated)] cursor-pointer hover:scale-105 transition">${roomAvatarImg(r,'w-full h-full object-cover')}</button>`
         : mindsAvatarHtml('md');
 
-      const photoSrc = optimizeCloudinaryPhotoUrl(resolveMediaSrc(p.photoUrl, p.photoRef));
-      const videoSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
+      const photoSrc = resolveMediaSrc(p.photoUrl, p.photoRef);
+      const videoSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
       const audioSrc = resolveMediaSrc(p.audioUrl, p.audioRef);
 
       return `
@@ -2964,7 +2441,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                   ${(p.pinned || pinnedPostIds.has(p.id)) && activeRoomId ? `<span class="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold inline-flex items-center gap-1">${ic('pin','w-2.5 h-2.5')}Pinned</span>` : ''}
                   ${p.postedAsOwner && !isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-extrabold">Owner</span>' : ''}
                   ${p.isMine && isMinds ? '<span class="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold">You</span>' : ''}
-                  ${String(p.id).startsWith('local-') ? '<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-label text-[10px] font-bold">Pending upload</span>' : ''}
                   ${!isMinds && !activeRoomId ? `<button type="button" data-action="toggle-follow" data-room-id="${esc(r.id)}" class="ml-1 h-6 px-2.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${isFollowedRoom ? 'border-[var(--border-hover)] surface-elevated text-sub hover:text-main' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)]'}">${isFollowedRoom ? 'Following' : 'Follow'}</button>` : ''}
                 </div>
                 <div class="text-xs text-dim font-mono-code flex items-center gap-2">
@@ -2991,50 +2467,21 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
           ${p.contentWarning ? `<button type="button" data-action="toggle-cw" data-post-id="${esc(p.id)}" class="w-full surface-elevated rounded-xl px-3 py-2 flex justify-between text-xs border border-amber-500/30 cursor-pointer"><span class="flex items-center gap-2 text-amber-label font-semibold">${ic('shield','w-4 h-4')}CW: ${esc(p.contentWarning)}</span><span class="text-sub font-bold">${cwHidden?'Reveal':'Hide'}</span></button>` : ''}
 
-          ${(p.mood || p.justListen) ? `<div class="flex items-center gap-1.5 flex-wrap">
-            ${p.mood ? `<span class="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-accent-label text-[11px] font-bold">${esc(p.mood)}</span>` : ''}
-            ${p.justListen ? `<span class="px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-400 text-[11px] font-bold">Just listening · no advice needed</span>` : ''}
-          </div>` : ''}
-          ${secHidden ? `<button type="button" data-action="toggle-secret" data-post-id="${esc(p.id)}" class="w-full surface-elevated rounded-xl px-4 py-3 flex items-center justify-between text-xs border border-purple-500/35 hover:border-purple-400 cursor-pointer transition"><span class="flex items-center gap-2 text-purple-300 font-bold">${ic('lock','w-4 h-4')}Secret Confession</span><span class="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-200 font-extrabold">Tap to read</span></button>` : ''}
-          <div class="post-body-slot ${isExp ? 'hidden' : ''} ${(cwHidden || secHidden) ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
+          <div class="post-body-slot ${isExp ? 'hidden' : ''} ${cwHidden ? 'blur-md select-none pointer-events-none' : 'space-y-3'}">
             ${isEditing ? `<div class="space-y-2"><textarea id="editDraftBox" rows="3" maxlength="500" class="w-full rounded-xl surface-elevated p-3 text-sm text-main focus:outline-none focus:border-[var(--accent)]">${esc(editPostDraft)}</textarea><div class="flex justify-end gap-2"><button type="button" data-action="cancel-edit-post" class="px-3 py-1 rounded-lg text-xs text-dim hover:text-main cursor-pointer">Cancel</button><button type="button" data-action="save-edit-post" data-post-id="${esc(p.id)}" class="px-3 py-1 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-text)] flex items-center gap-1 cursor-pointer">${ic('check','w-3.5 h-3.5')}Save</button></div></div>` : (p.displayContent ? `<p class="text-[15.5px] leading-[1.65] text-main whitespace-pre-wrap break-words">${renderRichText(p.displayContent)}</p>` : '')}
 
-            ${photoSrc ? `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" decoding="async" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>` : ''}
+            ${photoSrc ? (prefs.dataSaver && !loadedPhotoIds.has(p.id)
+              ? `<button type="button" data-action="load-saved-photo" data-post-id="${esc(p.id)}" class="w-full h-36 rounded-xl surface-elevated border border-dashed border-[var(--border-hover)] hover:border-[var(--accent)] flex flex-col items-center justify-center gap-2 text-sub hover:text-main cursor-pointer transition">${ic('image','w-6 h-6 text-accent-label')}<span class="text-xs font-bold">Tap to load photo</span><span class="text-[11px] text-dim">Data Saver is ON</span></button>`
+              : `<div class="relative rounded-xl overflow-hidden surface-elevated" data-dt-post="${esc(p.id)}"><img src="${esc(photoSrc)}" alt="Post attachment" loading="lazy" decoding="async" data-action="media-tap" data-post-id="${esc(p.id)}" ${!allowDl?'oncontextmenu="return false" draggable="false"':''} class="w-full max-h-[520px] object-contain bg-[#090b0f] cursor-pointer">${!allowDl?`<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] flex items-center gap-1">${ic('lock','w-2.5 h-2.5')}Protected</span>`:''}</div>`) : ''}
 
-            ${videoSrc ? (() => { const _rawV = resolveMediaSrc(p.videoUrl, p.videoRef); const _isCldV = typeof _rawV === 'string' && _rawV.includes('res.cloudinary.com') && _rawV.includes('/video/upload/'); const _poster = _isCldV ? stripCloudinaryVideoTransform(_rawV).replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto:eco,w_540/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; const _vq = (prefs && prefs.videoQuality) || 'auto'; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
-              <video id="${vidId}" data-feed-video="1" data-raw-video-src="${esc(_rawV)}" data-video-src="${esc(videoSrc)}" ${_poster ? `poster="${esc(_poster)}"` : ''} playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
+            ${videoSrc ? (() => { const _poster = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_720/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return `<div data-video-slot="${esc(p.id)}" data-dt-post="${esc(p.id)}" class="${isExp ? 'hidden' : ''} video-feed-wrap" style="background:linear-gradient(135deg,#141720 0%,#1f2433 52%,#11141c 100%);">
+              <video id="${vidId}" data-feed-video="1" data-video-src="${esc(videoSrc)}" ${_poster ? `poster="${esc(_poster)}"` : ''} loop playsinline webkit-playsinline disableRemotePlayback preload="none" ${videosMuted?'muted':''} ${!allowDl?'oncontextmenu="return false"':''}></video>
               <button type="button" data-action="toggle-video-play" data-post-id="${esc(p.id)}" data-video-id="${vidId}" aria-label="Play or pause video" class="absolute inset-0 w-full h-full flex items-center justify-center bg-transparent cursor-pointer group">
                 <span data-play-badge="${vidId}" class="w-16 h-16 rounded-full bg-black/60 backdrop-blur-sm border border-white/25 text-white flex items-center justify-center shadow-xl transition group-hover:scale-105">${ic('play','w-7 h-7 ml-0.5')}</span>
               </button>
-              <div data-speed-badge="${vidId}" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-[#fad000] text-[#090b0f] text-xs font-extrabold shadow-lg tracking-wide">2× Speed »</div>
-              <div data-seek-flash-left="${vidId}" class="hidden pointer-events-none absolute inset-y-0 left-0 w-1/2 z-20 flex items-center justify-center bg-white/10 rounded-r-full transition-opacity">
-                <span class="px-3.5 py-2 rounded-full bg-black/75 border border-[#fad000]/60 text-[#fad000] text-sm font-extrabold shadow-lg">« −5s</span>
-              </div>
-              <div data-seek-flash-right="${vidId}" class="hidden pointer-events-none absolute inset-y-0 right-0 w-1/2 z-20 flex items-center justify-center bg-white/10 rounded-l-full transition-opacity">
-                <span class="px-3.5 py-2 rounded-full bg-black/75 border border-[#fad000]/60 text-[#fad000] text-sm font-extrabold shadow-lg">+5s »</span>
-              </div>
-              <button type="button" data-action="toggle-video-quality-menu" data-video-id="${vidId}" aria-label="Video options" title="Sound & Quality" class="video-ctrl-btn absolute bottom-3 left-3 z-20 h-8 min-w-[32px] px-2 rounded-full flex items-center justify-center gap-1 cursor-pointer transition">
-                <span class="text-sm font-black leading-none tracking-tighter">⋯</span>
-                <span data-quality-badge-label class="${(!_isCldV || _vq==='auto')?'hidden':''} text-[10px] font-extrabold text-[#fad000]">${_vq==='auto'?'':`${_vq}p`}</span>
+              <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="video-ctrl-btn absolute top-3 right-3 z-10 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition">
+                ${ic(videosMuted ? 'volX' : 'volOn', 'w-4 h-4')}
               </button>
-              <div data-quality-menu="${vidId}" class="${openQualityMenuVidId===vidId?'':'hidden'} absolute bottom-12 left-3 z-30 min-w-[172px] rounded-xl bg-[#11141b]/95 border border-white/15 backdrop-blur-md p-2 shadow-2xl space-y-1.5">
-                <div class="space-y-1 pb-1.5 ${_isCldV ? 'border-b border-white/10' : ''}">
-                  <div class="px-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-white/50">
-                    <span>Sound</span>
-                    <span data-video-vol-label class="font-mono-code text-[#fad000]">${videosMuted ? 'Muted' : `${Math.round((prefs.videoVolume ?? 1) * 100)}%`}</span>
-                  </div>
-                  <div class="px-1 flex items-center gap-2">
-                    <button type="button" data-action="toggle-video-mute" data-video-id="${vidId}" aria-label="${videosMuted?'Unmute':'Mute'}" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer transition">
-                      ${ic(videosMuted ? 'volX' : 'volOn', 'w-3.5 h-3.5')}
-                    </button>
-                    <input type="range" min="0" max="100" step="5" value="${videosMuted ? 0 : Math.round((prefs.videoVolume ?? 1) * 100)}" data-video-vol-slider="1" aria-label="Video volume" class="w-full h-1.5 accent-[#fad000] cursor-pointer" />
-                  </div>
-                </div>
-                ${_isCldV ? `<div class="space-y-0.5">
-                  <div class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/50">Quality</div>
-                  ${[['auto','Auto','Speed / 640p'],['1080','1080p','Full HD'],['720','720p','HD'],['360','360p','Low Data']].map(([val,lbl,sub]) => `<button type="button" data-action="set-video-quality" data-quality="${val}" data-video-id="${vidId}" class="w-full px-2 py-1.5 rounded-lg flex items-center justify-between gap-2 text-left text-xs font-bold cursor-pointer transition hover:bg-white/10 ${_vq===val?'text-[#fad000] bg-white/10':'text-white/90'}"><span>${lbl} <span class="text-[10px] font-normal opacity-60">${sub}</span></span><span data-q-check class="${_vq===val?'':'hidden'} text-[#fad000] text-[11px]">✓</span></button>`).join('')}
-                </div>` : ''}
-              </div>
               <button type="button" data-action="open-video-fullscreen" data-video-id="${vidId}" aria-label="Fullscreen" title="Fullscreen" class="video-ctrl-btn absolute bottom-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition">
                 ${ic('max2', 'w-3.5 h-3.5')}
               </button>
@@ -3057,12 +2504,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                 ${greatBulbSvg(likedGreat, 20)}
                 <span>Great</span>
                 ${(greatCount > 0) ? `<span class="font-mono-code text-[11px] ml-0.5">${greatCount}</span>` : ''}
-              </button>
-
-              <button type="button" data-action="toggle-relatable" data-post-id="${esc(p.id)}" aria-label="Relatable" class="h-10 px-2.5 rounded-xl flex items-center gap-1 border text-[12px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${likedRelatable ? 'border-rose-400/70 bg-rose-500/15 text-rose-300' : 'border-[var(--border-subtle)] surface-elevated hover-surface text-sub'}">
-                ${relatableSvg(likedRelatable, 17)}
-                <span class="hidden sm:inline">Relatable</span>
-                ${(relatableCount > 0) ? `<span class="font-mono-code text-[11px] ml-0.5">${relatableCount}</span>` : ''}
               </button>
 
               <button type="button" data-action="toggle-replies" data-post-id="${esc(p.id)}" aria-label="Toggle comments (${p.replies.length})" class="h-10 px-3 rounded-xl flex items-center gap-1.5 border text-[13px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${isExp ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label' : 'border-transparent hover-surface text-sub'}">
@@ -3109,7 +2550,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
       // ROOMS DIRECTORY VIEW
       if (nav === 'rooms' && !activeRoomId && !searchQuery.trim()) {
-        banner.innerHTML = `<div class="flex items-center justify-between gap-3 flex-wrap pt-1">
+        banner.innerHTML = `${renderThemeNightBanner()}<div class="flex items-center justify-between gap-3 flex-wrap pt-1">
           <div>
             <h2 class="text-xl font-extrabold text-main">${esc(t.chooseTitle)}</h2>
             <p class="text-sm text-dim mt-0.5">${esc(t.chooseDesc)}</p>
@@ -3154,7 +2595,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <div class="flex items-center gap-3.5">
               ${myRoom ? `<div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[var(--accent)] shrink-0 shadow-lg">${roomAvatarImg(myRoom,'w-full h-full object-cover')}</div>` : `<div class="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] border-2 border-[var(--accent)] flex items-center justify-center text-accent-label shrink-0">${mindBrainSvg('w-9 h-9')}</div>`}
               <div>
-                <h1 class="text-xl font-extrabold text-main">${myRoom ? esc(myRoom.name) : 'My Minds Profile'}</h1>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h1 class="text-xl font-extrabold text-main">${myRoom ? esc(myRoom.name) : 'My Minds Profile'}</h1>
+                  ${getOgBadgeHtml(myRoom?.id)}
+                </div>
                 <p class="text-xs text-dim mt-0.5">${myRoom ? 'Room Owner Profile · Synced on this browser' : 'Anonymous Browser Profile · Private to you'}</p>
               </div>
             </div>
@@ -3205,7 +2649,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <div class="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#FAD000] bg-black shrink-0 shadow-lg">${roomAvatarImg(r,'w-full h-full object-cover')}</div>
             <div class="min-w-0">
               <div class="text-xs font-extrabold uppercase tracking-wider text-[#FAD000]">● ${esc(r.moodLabel||'COMMUNITY')}${isOwner?' · OWNER MODE':''}</div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-white truncate">${esc(r.name)}</h1>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-white truncate">${esc(r.name)}</h1>
+                ${r.isCustom ? getOgBadgeHtml(r.id) : ''}
+              </div>
               <p class="text-[13.5px] text-zinc-200 line-clamp-2">${esc(r.desc)}</p>
             </div>
           </div>
@@ -3223,7 +2670,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           </div>
         </div>`;
       } else if (nav === 'home' && !searchQuery.trim() && !activeRoomId) {
-        banner.innerHTML = '';
+        banner.innerHTML = isSnapFeed ? '' : renderThemeNightBanner();
       } else {
         const sq = searchQuery.trim().toLowerCase();
         const matchingRooms = sq ? getAllRooms().filter(r =>
@@ -3301,12 +2748,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const r = getRoom(p.roomId);
           const isMinds = p.roomId === 'minds';
           const fol = !isMinds && followedRoomIds.has(r.id);
-          const photoSrc = optimizeCloudinaryPhotoUrl(resolveMediaSrc(p.photoUrl, p.photoRef), 480);
-          const videoSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
+          const photoSrc = resolveMediaSrc(p.photoUrl, p.photoRef);
+          const videoSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
           const likes = p.reactions?.great || 0;
           const cleanTxt = (p.displayContent || '').replace(/\[e:[a-z]+\]/g, '').trim();
           const mediaHtml = videoSrc
-            ? (() => { const _tp = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace(/\/video\/upload\/(w_854|w_640)[^/]*\//, '/video/upload/').replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto:eco,w_360/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return _tp ? `<img src="${esc(_tp)}" alt="Video preview" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" /><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>` : `<video src="${esc(videoSrc)}" muted playsinline preload="none" class="w-full h-full object-cover"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>`; })()
+            ? (() => { const _tp = (videoSrc.includes('res.cloudinary.com') && videoSrc.includes('/video/upload/')) ? videoSrc.replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto,w_480/').replace(/\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i, '.jpg$2') : ''; return _tp ? `<img src="${esc(_tp)}" alt="Video preview" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" /><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>` : `<video src="${esc(videoSrc)}" muted playsinline preload="none" class="w-full h-full object-cover"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">${ic('play','w-3 h-3')}Video</span>`; })()
             : photoSrc
               ? `<img src="${esc(photoSrc)}" alt="Trending post" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />`
               : `<div class="w-full h-full p-4 flex flex-col justify-between bg-gradient-to-br from-[#1b1f2a] via-[#11141b] to-[#090b0f]"><span class="text-[10px] font-extrabold uppercase tracking-wider text-accent-label">${esc(r.name)}</span><p class="text-[14px] font-semibold text-main line-clamp-5 leading-snug">${esc(cleanTxt || 'Voice / Poll highlight')}</p><span class="text-[11px] font-mono-code text-dim">${replyLabel(p.replies.length)}</span></div>`;
@@ -3339,6 +2786,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
             <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
             <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
+            ${(list.length > visibleLimit || hasMoreRemote) ? `<button type="button" data-action="load-more" ${isLoadingMore?'disabled':''} class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${isLoadingMore ? 'Loading...' : esc(t.hold)}</button>` : ''}
           </div>`;
         observeViews();
         return;
@@ -3349,6 +2797,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           <div class="inline-flex w-10 h-10 rounded-full bg-[var(--accent-soft)] text-accent-label items-center justify-center">${ic('check','w-5 h-5')}</div>
           <h3 class="text-sm font-extrabold text-main">${esc(t.caughtUp)}</h3>
           <p class="text-xs text-dim">${esc(t.caughtSub)}</p>
+          ${(list.length > visibleLimit || hasMoreRemote) ? `<button type="button" data-action="load-more" ${isLoadingMore?'disabled':''} class="h-10 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer">${isLoadingMore ? 'Loading...' : esc(t.hold)}</button>` : ''}
         </div>`;
 
       syncStickyHeight();
@@ -3555,11 +3004,11 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           }
         }
         if (compState.vid) {
-          const tooBigForRemote = compState.vid.blob && compState.vid.blob.size > 50 * 1024 * 1024;
+          const tooBigForRemote = compState.vid.blob && compState.vid.blob.size > 95 * 1024 * 1024;
           if (!tooBigForRemote) {
             videoUrl = await uploadMedia(compState.vid.blob, 'videos', compState.vid.ext);
           } else {
-            toast('Video is over 50 MB — saving locally. Cut shorter to upload online.', 'warn');
+            toast('Video is over 95 MB — saving locally. Cut shorter to upload online (Cloudinary free limit is 100 MB).', 'warn');
           }
           if (!videoUrl) {
             videoRef = await MediaStore.put('vid-' + Date.now() + '-' + Math.random().toString(36).slice(2,6), compState.vid.blob);
@@ -3578,9 +3027,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const packed = packPostContent(txt, {
           roomId: targetRoomId,
           contentWarning: compState.cwOpen ? compState.cwText.trim() : null,
-          mood: compState.mood || null,
-          justListen: Boolean(compState.justListen),
-          isSecret: Boolean(compState.isSecret),
           postedAsOwner,
           allowDownload: true,
           audioUrl: audioRef ? null : audioUrl,
@@ -3588,20 +3034,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           videoUrl: videoRef ? null : videoUrl,
           pollOptions: opts,
           pollMode: compState.pollMode === 'duel' ? 'duel' : 'poll',
-          is24h: compState.expiryChoice === '24h' || compState.is24h,
-          expiresAtMs: (() => {
-            const ch = compState.expiryChoice || (compState.is24h ? '24h' : 'never');
-            const now = Date.now();
-            if (ch === '24h') return now + 86400000;
-            if (ch === '3d') return now + 3 * 86400000;
-            if (ch === '7d') return now + 7 * 86400000;
-            if (ch === '30d') return now + 30 * 86400000;
-            if (ch === 'custom' && compState.expiryCustom) {
-              const ms = new Date(compState.expiryCustom).getTime();
-              if (isFinite(ms) && ms > now) return ms;
-            }
-            return null;
-          })()
+          is24h: compState.is24h
         });
 
         const legacyMedia = videoUrl ? `${videoUrl}#sith-video` : (photoUrl || (audioUrl ? `${audioUrl}#sith-audio` : null));
@@ -3621,25 +3054,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             id, roomId: targetRoomId, displayContent: txt, isMine: true,
             photoUrl, videoUrl, audioUrl, photoRef, videoRef, audioRef,
             contentWarning: compState.cwOpen ? (compState.cwText.trim() || null) : null,
-            mood: compState.mood || null,
-            justListen: Boolean(compState.justListen),
-            isSecret: Boolean(compState.isSecret),
             pollOptions: opts, pollMode: compState.pollMode === 'duel' ? 'duel' : 'poll',
             pollVotes: opts ? new Array(opts.length).fill(0) : [],
-            reactions: { great: 0, relatable: 0 }, views: 1, reports: 0, status: 'active',
-            expiresAtMs: (() => {
-              const ch = compState.expiryChoice || (compState.is24h ? '24h' : 'never');
-              const now = Date.now();
-              if (ch === '24h') return now + 86400000;
-              if (ch === '3d') return now + 3 * 86400000;
-              if (ch === '7d') return now + 7 * 86400000;
-              if (ch === '30d') return now + 30 * 86400000;
-              if (ch === 'custom' && compState.expiryCustom) {
-                const ms = new Date(compState.expiryCustom).getTime();
-                if (isFinite(ms) && ms > now) return ms;
-              }
-              return null;
-            })(),
+            reactions: { great: 0 }, views: 1, reports: 0, status: 'active',
+            expiresAtMs: compState.is24h ? Date.now() + 86400000 : null,
             created_at: new Date().toISOString(), postedAsOwner, allowDownload: true, replies: []
           };
         }
@@ -3652,7 +3070,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         revokeUrl(compState.vid?.preview);
         revokeUrl(compState.aud?.preview);
         clearDraftNow();
-        compState = { text: '', cwOpen: false, cwText: '', is24h: false, expiryChoice: 'never', expiryCustom: '', mood: '', justListen: false, isSecret: false, allowDl: true, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
+        compState = { text: '', cwOpen: false, cwText: '', is24h: false, allowDl: true, showMoreOpts: false, pollMode: 'none', pollOpts: ['', ''], img: null, vid: null, aud: null, rawAud: null, voiceMask: 'deep', recording: false, recSec: 0 };
         closeModal();
         if (targetRoomId === 'minds') { nav = 'minds'; activeRoomId = null; }
         else { nav = 'rooms'; activeRoomId = targetRoomId; }
@@ -3692,8 +3110,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
       const target = replyToTarget[pid];
       const packedMedia = (mediaUrl && !mediaUrl.startsWith('blob:')) ? `${TAGS.CM_S}${mediaUrl}${TAGS.CM_E}` : '';
-      const isOpAuthor = myPostIds.has(pid);
-      const packedContent = `${isOpAuthor ? TAGS.OP_S : ''}${target ? `${TAGS.PR_S}${target.id}${TAGS.PR_E}` : ''}${packedMedia}${txt}`;
+      const packedContent = `${target ? `${TAGS.PR_S}${target.id}${TAGS.PR_E}` : ''}${packedMedia}${txt}`;
 
       ignoreRealtimeUntil = Date.now() + 3500;
       let rep = { id: 'local-r-' + Date.now(), post_id: pid, parent_id: target ? target.id : null, mediaUrl, content: txt, created_at: new Date().toISOString() };
@@ -3705,7 +3122,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           else if (data) {
             const pr = extractTag(data.content || '', TAGS.PR_S, TAGS.PR_E);
             const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
-            rep = { ...data, parent_id: target ? target.id : (pr.val || null), mediaUrl: cm.val || mediaUrl, content: cm.rest.trim() };
+            rep = { ...data, parent_id: target ? target.id : (pr.val || null), mediaUrl: cm.val || mediaUrl, content: cleanReplyText(cm.rest) };
           }
         } catch { syncErr = true; }
       }
@@ -3764,54 +3181,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const greatTotal = getActivePosts().filter(x => (myReacts[x.id] || []).length > 0).length;
         const tabBtn = document.querySelector('[data-action="set-profile-tab"][data-tab="great"] span');
         if (tabBtn) tabBtn.textContent = `Great (${greatTotal})`;
-      }
-    }
-
-    function updateRelatableButtonDom(pid) {
-      const p = posts.find(x => x.id === pid);
-      if (!p) return;
-      const liked = (myReacts[pid] || []).includes('relatable');
-      const cnt = p.reactions?.relatable || 0;
-      const safeId = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(String(pid)) : String(pid).replace(/"/g, '\\"');
-      document.querySelectorAll(`[data-action="toggle-relatable"][data-post-id="${safeId}"]`).forEach(btn => {
-        btn.className = `h-10 px-2.5 rounded-xl flex items-center gap-1 border text-[12px] font-bold whitespace-nowrap shrink-0 transition active:scale-95 cursor-pointer ${liked ? 'border-rose-400/70 bg-rose-500/15 text-rose-300' : 'border-[var(--border-subtle)] surface-elevated hover-surface text-sub'}`;
-        btn.innerHTML = `${relatableSvg(liked, 17)}<span class="hidden sm:inline">Relatable</span>${cnt > 0 ? `<span class="font-mono-code text-[11px] ml-0.5">${cnt}</span>` : ''}`;
-      });
-    }
-
-    async function toggleRelatable(pid) {
-      if (!requireAuth('react to posts')) return;
-      const p = posts.find(x => x.id === pid);
-      if (!p) return;
-      const cur = myReacts[pid] || [];
-      const already = cur.includes('relatable');
-      if (!p.reactions) p.reactions = { great: 0, relatable: 0 };
-      if (already) {
-        myReacts[pid] = cur.filter(x => x !== 'relatable');
-        p.reactions.relatable = Math.max(0, (p.reactions.relatable || 1) - 1);
-        saveJ(KEYS.reacts, myReacts);
-        const rxId = myRelatableReplyIds[pid];
-        if (rxId) {
-          delete myRelatableReplyIds[pid];
-          saveJ('sith_minds_relatable_reply_ids_v1', myRelatableReplyIds);
-          if (sb && !String(pid).startsWith('local-')) {
-            sb.from('replies').delete().eq('id', rxId).then(() => {}).catch(() => {});
-          }
-        }
-        updateRelatableButtonDom(pid);
-        saveLocalPosts();
-      } else {
-        myReacts[pid] = [...cur, 'relatable'];
-        p.reactions.relatable = (p.reactions.relatable || 0) + 1;
-        saveJ(KEYS.reacts, myReacts);
-        updateRelatableButtonDom(pid);
-        saveLocalPosts();
-        if (sb && !String(pid).startsWith('local-')) {
-          try {
-            const { data } = await sb.from('replies').insert([{ post_id: pid, content: `${TAGS.RX_S}relatable${TAGS.RX_E}` }]).select('id').single();
-            if (data?.id) { myRelatableReplyIds[pid] = data.id; saveJ('sith_minds_relatable_reply_ids_v1', myRelatableReplyIds); }
-          } catch {}
-        }
       }
     }
 
@@ -4146,7 +3515,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         </div></div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Save Mobile Data</div>
           <button type="button" data-action="toggle-data-saver" class="w-full h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 cursor-pointer ${prefs.dataSaver?'border-[var(--accent)] bg-[var(--accent-soft)] text-accent-label':'surface-elevated text-sub'}">
-            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'ON — Crisp 640p (VP9/AV1) + Smart Photos':'OFF — Wi-Fi Original (Auto on Mobile)'}</span>
+            ${ic('dl','w-4 h-4')}<span>${prefs.dataSaver?'ON — Tap to load photos & videos':'OFF — Load automatically'}</span>
           </button>
         </div>
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Video Sound</div>
@@ -4206,7 +3575,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function openZen(pid) {
       const p = posts.find(x => x.id === pid); if (!p) return;
-      const pSrc = optimizeCloudinaryPhotoUrl(resolveMediaSrc(p.photoUrl, p.photoRef), 1080), vSrc = optimizeCloudinaryVideoUrl(resolveMediaSrc(p.videoUrl, p.videoRef));
+      const pSrc = resolveMediaSrc(p.photoUrl, p.photoRef), vSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
       showModal('Full View', getRoom(p.roomId).name, `<p class="text-lg leading-relaxed text-main whitespace-pre-wrap">${renderRichText(p.displayContent)}</p>${pSrc?`<img src="${esc(pSrc)}" alt="Preview" class="rounded-xl max-h-[55vh] mx-auto">`:''}${vSrc?`<video src="${esc(vSrc)}" controls playsinline webkit-playsinline class="rounded-xl max-h-[55vh] w-full bg-black"></video>`:''}<div class="text-xs font-mono-code text-dim">${timeAgo(p.created_at)} · ${p.reactions?.great||0} Great · ${replyLabel(p.replies.length)}</div>`, true);
     }
 
@@ -4300,6 +3669,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
               <div class="min-w-0">
                 <div class="text-sm font-extrabold text-main truncate">${esc(getUserDisplayName())}</div>
                 <div class="text-xs text-dim truncate">${esc(currentUser.email || '')}</div>
+                <div class="mt-1">${getOgBadgeHtml(getUserPersonalRoomId())}</div>
               </div>
             </div>
             <button type="button" data-action="google-sign-out" class="w-full h-10 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-label text-xs font-bold cursor-pointer transition">Sign out</button>
@@ -4338,10 +3708,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           toast(nowFol ? `Following ${getRoom(rid).name}` : `Unfollowed ${getRoom(rid).name}`);
           break;
         }
-        case 'toggle-great': trackAlgoSignal(pid, 4); toggleGreat(pid); break;
+        case 'toggle-great': toggleGreat(pid); break;
         case 'scroll-feed-prev': scrollFeedPost(-1); break;
         case 'scroll-feed-next': scrollFeedPost(1); break;
-        case 'toggle-replies': trackAlgoSignal(pid, 2);
+        case 'toggle-replies':
           if (openReplies.has(pid)) openReplies.delete(pid); else openReplies.add(pid);
           updatePostCommentsDom(pid, openReplies.has(pid));
           break;
@@ -4384,7 +3754,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
         case 'pick-reply-media': {
           if (!requireAuth('attach media to comments')) break;
-          const safePid = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\"');
+          const safePid = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\\"');
           document.querySelector(`[data-reply-file="${safePid}"]`)?.click();
           break;
         }
@@ -4424,10 +3794,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           break;
         }
         case 'toggle-cw': if (revealedCws.has(pid)) revealedCws.delete(pid); else revealedCws.add(pid); renderMain(); break;
-        case 'toggle-secret': if (revealedSecrets.has(pid)) revealedSecrets.delete(pid); else revealedSecrets.add(pid); renderMain(); break;
-        case 'toggle-relatable': trackAlgoSignal(pid, 5); toggleRelatable(pid); break;
-        case 'comp-toggle-just-listen': compState.justListen = !compState.justListen; refreshActiveComposer(); break;
-        case 'comp-toggle-secret': compState.isSecret = !compState.isSecret; refreshActiveComposer(); break;
         case 'open-zen': openZen(pid); break;
         case 'copy-share': {
           const _sp = posts.find(x => x.id === pid);
@@ -4453,25 +3819,67 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             }
           }
           const url = `${location.origin}${location.pathname}?post=${encodeURIComponent(pid)}&ref=${encodeURIComponent(shareRef)}`;
-          const fallbackCopy = () => {
-            try {
-              const ta = document.createElement('textarea');
-              ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
-              document.body.appendChild(ta); ta.select();
-              const ok = document.execCommand('copy');
-              ta.remove();
-              toast(ok ? 'Link copied!' : 'Copy unavailable', ok ? 'ok' : 'warn');
-            } catch { toast('Copy unavailable', 'warn'); }
-          };
-          if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
-            navigator.share({ title: 'Minds by SITH', url }).catch((err) => {
-              if (err && err.name === 'AbortError') return;
+          const shareText = (_sp?.displayContent || 'Check this post on Minds by SITH').replace(/\[e:[a-z]+\]/g, '').trim().slice(0, 120);
+          const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText + '\n' + url)}`;
+          const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+          const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareText)}`;
+          const xUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`;
+          const hasNativeShare = Boolean(navigator.share);
+          const waSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current shrink-0"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/><path d="M12.04 2C6.51 2 2.02 6.48 2.02 12c0 1.77.46 3.49 1.34 5.01L2 22l5.13-1.34A9.96 9.96 0 0 0 12.04 22C17.56 22 22.05 17.52 22.05 12S17.56 2 12.04 2zm0 18.18a8.18 8.18 0 0 1-4.17-1.14l-.3-.18-3.04.8.81-2.96-.2-.31A8.16 8.16 0 0 1 3.84 12c0-4.52 3.68-8.19 8.2-8.19 4.52 0 8.19 3.67 8.19 8.19s-3.67 8.18-8.19 8.18z"/></svg>';
+          const fbSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current shrink-0"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.33-.04-1.56-.14-2.86-.14-2.72 0-4.64 1.66-4.64 4.7V9.5H7v4h3V22h4v-8.5z"/></svg>';
+          const tgSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current shrink-0"><path d="M21.9 4.6c.2-.9-.6-1.6-1.4-1.3L2.7 10.2c-.9.3-.8 1.6.1 1.9l4.5 1.4 1.7 5.3c.2.7 1.1.9 1.6.4l2.5-2.4 4.7 3.4c.7.5 1.7.1 1.9-.7L21.9 4.6zm-5.2 4.1-6.5 5.9-.3 2.8-1.2-3.8 8-4.9z"/></svg>';
+          const xSvg = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current shrink-0"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.9-6.4L6.3 22H3.2l7.2-8.3L2.8 2h6.3l4.4 5.8L18.9 2zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20z"/></svg>';
+          showModal('Share Post', 'Send via app or copy link.', `
+            <div class="space-y-4">
+              <div class="grid grid-cols-2 gap-2.5">
+                <a href="${esc(waUrl)}" target="_blank" rel="noopener" class="h-12 px-3.5 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-emerald-500/50 hover:bg-emerald-500/10 text-main text-xs font-bold flex items-center gap-2.5 transition">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">${waSvg}</span>
+                  <span>WhatsApp</span>
+                </a>
+                <a href="${esc(fbUrl)}" target="_blank" rel="noopener" class="h-12 px-3.5 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-blue-500/50 hover:bg-blue-500/10 text-main text-xs font-bold flex items-center gap-2.5 transition">
+                  <span class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">${fbSvg}</span>
+                  <span>Facebook</span>
+                </a>
+                <a href="${esc(tgUrl)}" target="_blank" rel="noopener" class="h-12 px-3.5 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-sky-500/50 hover:bg-sky-500/10 text-main text-xs font-bold flex items-center gap-2.5 transition">
+                  <span class="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">${tgSvg}</span>
+                  <span>Telegram</span>
+                </a>
+                <a href="${esc(xUrl)}" target="_blank" rel="noopener" class="h-12 px-3.5 rounded-xl surface-elevated border border-[var(--border-subtle)] hover:border-[var(--border-hover)] hover:bg-white/5 text-main text-xs font-bold flex items-center gap-2.5 transition">
+                  <span class="w-7 h-7 rounded-lg bg-white/10 text-main flex items-center justify-center shrink-0">${xSvg}</span>
+                  <span>X</span>
+                </a>
+              </div>
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-dim">Post Link</label>
+                <div class="flex items-center gap-2 p-1.5 pl-3 rounded-xl surface-elevated border border-[var(--border-subtle)] focus-within:border-[var(--accent)]">
+                  <input id="shareUrlInput" type="text" readonly value="${esc(url)}" class="flex-1 min-w-0 bg-transparent text-xs text-sub font-mono-code focus:outline-none" />
+                  <button type="button" id="shareCopyBtn" class="h-8 px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs font-extrabold shrink-0 cursor-pointer transition">Copy Link</button>
+                </div>
+              </div>
+              ${hasNativeShare ? `<button type="button" id="shareNativeBtn" class="w-full h-10 rounded-xl border border-[var(--border-subtle)] hover:border-[var(--accent)] hover-surface text-sub hover:text-main text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">${ic('share','w-3.5 h-3.5')}<span>More share options</span></button>` : ''}
+            </div>
+          `);
+          const copyBtn = document.getElementById('shareCopyBtn');
+          const urlInp = document.getElementById('shareUrlInput');
+          if (copyBtn) {
+            copyBtn.onclick = () => {
+              const fallbackCopy = () => {
+                try {
+                  urlInp?.select();
+                  const ok = document.execCommand('copy');
+                  toast(ok ? 'Link copied!' : 'Copy unavailable', ok ? 'ok' : 'warn');
+                } catch { toast('Copy unavailable', 'warn'); }
+              };
               if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Link copied!')).catch(fallbackCopy);
               else fallbackCopy();
-            });
-          } else if (navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(url).then(() => toast('Link copied!')).catch(fallbackCopy);
-          } else fallbackCopy();
+            };
+          }
+          const nativeBtn = document.getElementById('shareNativeBtn');
+          if (nativeBtn) {
+            nativeBtn.onclick = () => {
+              navigator.share({ title: 'Minds by SITH', text: shareText, url }).catch(() => {});
+            };
+          }
           break;
         }
         case 'mute-post': if (!requireAuth('hide posts')) break; mutedIds.add(pid); saveJ(KEYS.muted, [...mutedIds]); renderAll(); toast('Hidden from feed'); break;
@@ -4541,90 +3949,32 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           }
           break;
         }
-        case 'skip-video': {
-          const v = document.getElementById(actEl.dataset.videoId);
-          if (!v) break;
-          ensureVideoSrc(v);
-          const delta = Number(actEl.dataset.sec || 0);
-          const maxT = (isFinite(v.duration) && v.duration > 0) ? v.duration : (v.currentTime + Math.abs(delta) + 1);
-          try { v.currentTime = Math.max(0, Math.min(maxT, (v.currentTime || 0) + delta)); } catch {}
-          toast(delta > 0 ? `+${delta}s` : `${delta}s`);
-          break;
-        }
         case 'toggle-video-play': {
-          if (window._justHeld2x) { window._justHeld2x = false; break; }
           const v = document.getElementById(actEl.dataset.videoId);
           if (!v) break;
           const now = Date.now();
           const key = 'vid:' + (pid || v.id);
-          const sameBurst = (window._vidTapKey === key && (now - (window._vidTapAt || 0)) < 360);
-          window._vidTapKey = key;
-          window._vidTapAt = now;
-          window._vidTapCount = sameBurst ? ((window._vidTapCount || 0) + 1) : 1;
-          clearTimeout(window._singleTapTimer);
-
-          const tapClientX = e.clientX;
-          const tapCount = window._vidTapCount;
-          if (tapCount >= 3) {
-            // Triple tap: skip -5s (left half) or +5s (right half)
-            window._vidTapCount = 0;
-            window._vidTapKey = '';
-            ensureVideoSrc(v);
-            const rect = actEl.getBoundingClientRect();
-            const isLeftHalf = (tapClientX - rect.left) < (rect.width / 2);
-            const delta = isLeftHalf ? -5 : 5;
-            const maxT = (isFinite(v.duration) && v.duration > 0) ? v.duration : ((v.currentTime || 0) + 10);
-            try { v.currentTime = Math.max(0, Math.min(maxT, (v.currentTime || 0) + delta)); } catch {}
-            const flashSel = isLeftHalf ? `[data-seek-flash-left="${v.id}"]` : `[data-seek-flash-right="${v.id}"]`;
-            const flashEl = document.querySelector(flashSel);
-            if (flashEl) {
-              flashEl.classList.remove('hidden');
-              clearTimeout(flashEl._hideT);
-              flashEl._hideT = setTimeout(() => flashEl.classList.add('hidden'), 520);
-            }
+          if (pid && window._lastMediaTapKey === key && (now - (window._lastMediaTapAt || 0)) < 300) {
+            clearTimeout(window._singleTapTimer);
+            window._lastMediaTapKey = '';
+            triggerDoubleTapGreat(pid, actEl.closest('[data-dt-post]'));
             break;
           }
-
+          window._lastMediaTapKey = key;
+          window._lastMediaTapAt = now;
+          clearTimeout(window._singleTapTimer);
           window._singleTapTimer = setTimeout(() => {
-            const finalCount = window._vidTapCount;
-            window._vidTapCount = 0;
-            window._vidTapKey = '';
-            if (finalCount === 2) {
-              // Double tap: Like (Great) with glowing bulb burst
-              triggerDoubleTapGreat(pid, actEl.closest('[data-dt-post]'));
-            } else if (finalCount === 1) {
-              // Single tap: Play / Pause
-              v.dataset.userLoaded = '1';
-              ensureVideoSrc(v);
-              if (v.paused) {
-                v.dataset.userPaused = '0';
-                playVideoSafely(v);
-              } else {
-                v.dataset.userPaused = '1';
-                v.pause();
-                updatePlayBadge(v.id, true);
-              }
+            v.dataset.userLoaded = '1';
+            ensureVideoSrc(v);
+            if (v.paused) {
+              v.dataset.userPaused = '0';
+              playVideoSafely(v);
+            } else {
+              v.dataset.userPaused = '1';
+              v.pause();
+              updatePlayBadge(v.id, true);
             }
-          }, 300);
-          break;
-        }
-        case 'toggle-video-quality-menu': {
-          e.stopPropagation();
-          const vidId = actEl.dataset.videoId;
-          const menu = document.querySelector(`[data-quality-menu="${vidId}"]`);
-          const wasOpen = menu && !menu.classList.contains('hidden');
-          document.querySelectorAll('[data-quality-menu]').forEach(m => m.classList.add('hidden'));
-          if (menu && !wasOpen) {
-            menu.classList.remove('hidden');
-            openQualityMenuVidId = vidId;
-          } else {
-            openQualityMenuVidId = null;
-          }
-          break;
-        }
-        case 'set-video-quality': {
-          e.stopPropagation();
-          applyVideoQualitySelection(actEl.dataset.quality, actEl.dataset.videoId);
+          }, 240);
           break;
         }
         case 'open-video-fullscreen': {
@@ -4845,17 +4195,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     document.addEventListener('keydown', (e) => {
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       const typing = tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable;
-      if (!typing && !isModalOpen() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        const playing = Array.from(document.querySelectorAll('video[data-feed-video]')).find(v => !v.paused && v.getBoundingClientRect().top < window.innerHeight && v.getBoundingClientRect().bottom > 0);
-        if (playing) {
-          e.preventDefault();
-          const delta = e.key === 'ArrowRight' ? 5 : -5;
-          const maxT = (isFinite(playing.duration) && playing.duration > 0) ? playing.duration : (playing.currentTime + 10);
-          try { playing.currentTime = Math.max(0, Math.min(maxT, (playing.currentTime || 0) + delta)); } catch {}
-          toast(delta > 0 ? '+5s' : '−5s');
-          return;
-        }
-      }
       if (!typing && !isModalOpen() && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         if (document.documentElement.classList.contains('snap-feed-active')) {
           e.preventDefault();
@@ -4944,9 +4283,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             return;
           }
           if (p.replies.some(x => x.id === r.id)) return;
-          const _isOpRt = rc.includes(TAGS.OP_S); const _rcRt = _isOpRt ? rc.split(TAGS.OP_S).join('') : rc; const pr = extractTag(_rcRt, TAGS.PR_S, TAGS.PR_E);
+          const pr = extractTag(rc, TAGS.PR_S, TAGS.PR_E);
           const cm = extractTag(pr.rest, TAGS.CM_S, TAGS.CM_E);
-          p.replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cm.rest.trim() });
+          p.replies.push({ ...r, parent_id: r.parent_id || pr.val || null, mediaUrl: cm.val && isSafeUrl(cm.val) ? cm.val : null, content: cleanReplyText(cm.rest) });
           updatePostCommentsDom(p.id, false);
         })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'replies' }, (payload) => {
@@ -5041,22 +4380,12 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       toast(willPin ? 'Post pinned to top' : 'Post unpinned');
     }
 
-    // Inline PWA Manifest (Add to Home Screen)
-    try {
-      const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23090b0f'/%3E%3Cpath d='M83 74 L138 102 C155 112 155 154 122 154 L70 154 C40 154 38 117 58 106' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M109 118 L54 90 C37 80 37 38 70 38 L122 38 C152 38 154 75 134 86' fill='none' stroke='%23fad000' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
-      const manifestObj = {
-        name: 'Minds by SITH',
-        short_name: 'Minds',
-        start_url: location.href.split('#')[0],
-        display: 'standalone',
-        background_color: '#090b0f',
-        theme_color: '#090b0f',
-        icons: [{ src: iconSvg, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
-      };
-      const mBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-      const mLink = document.getElementById('pwaManifest');
-      if (mLink) mLink.href = URL.createObjectURL(mBlob);
-    } catch {}
+    // Register Service Worker (./sw.js) for offline shell & faster repeat loads
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
@@ -5183,6 +4512,109 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
     }
 
+    /* =====================================================================
+       9. ZERO-DATA OFFLINE EXTRAS: OG BADGE, WEEKLY THEME NIGHTS & STORY CARD
+          All 3 run 100% client-side (0 KB extra network/Supabase egress!)
+    ===================================================================== */
+    function getOgRank(roomId) {
+      const customList = customRooms.filter(r => r && r.id && !r.deleted && !isRemovedRoom(r));
+      if (roomId) {
+        const idx = customList.findIndex(r => r.id === roomId);
+        if (idx >= 0 && idx < 100) return idx + 1;
+      }
+      if (currentUser && customList.length < 100) {
+        return Math.min(100, customList.length + 1);
+      }
+      return null;
+    }
+
+    function getOgBadgeHtml(roomId) {
+      const rank = getOgRank(roomId);
+      if (!rank) return '';
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-accent-label text-[10px] font-extrabold tracking-wide shrink-0" title="Early OG Member — Founding Mind #${rank}">${ic('sparkles','w-3 h-3')}<span>OG Member</span></span>`;
+    }
+
+    function getSriLankaNow() {
+      try {
+        const str = new Date().toLocaleString('en-US', { timeZone: 'Asia/Colombo' });
+        return new Date(str);
+      } catch {
+        return new Date();
+      }
+    }
+
+    function getCurrentThemeNight() {
+      const now = getSriLankaNow();
+      const day = now.getDay(); // 0=Sun, 3=Wed, 5=Fri
+      if (day === 0) {
+        const topMeme = getActivePosts()
+          .filter(p => p.roomId === 'memes')
+          .sort((a, b) => ((b.reactions?.great || 0) * 3 + b.replies.length * 2) - ((a.reactions?.great || 0) * 3 + a.replies.length * 2))[0];
+        return {
+          id: 'meme-war',
+          badge: 'SUNDAY THEME',
+          title: 'Meme War — Memes & Chaos',
+          desc: topMeme
+            ? `Leading meme right now has ${topMeme.reactions?.great || 0} Great votes! Drop your best meme.`
+            : 'Drop the funniest meme in Memes & Chaos today.',
+          cta: topMeme ? 'View Top Meme' : 'Open Memes',
+          action: topMeme ? `data-action="jump-post" data-post-id="${esc(topMeme.id)}"` : 'data-action="enter-room" data-room-id="memes"'
+        };
+      }
+      if (day === 3) {
+        return {
+          id: 'music-night',
+          badge: 'WEDNESDAY THEME',
+          title: 'Music & Vibes Track Share',
+          desc: 'Share your favorite song, late-night playlist, or vibe in Music & Vibes.',
+          cta: 'Open Music',
+          action: 'data-action="enter-room" data-room-id="music"'
+        };
+      }
+      if (day === 5) {
+        return {
+          id: 'friday-confessions',
+          badge: 'FRIDAY NIGHT THEME',
+          title: 'Late Night Confessions',
+          desc: 'Anonymous thoughts, secrets & real talk tonight in Minds.',
+          cta: 'Open Minds',
+          action: 'data-action="go-nav" data-nav="minds"'
+        };
+      }
+      const next = day < 3 ? 'Wed: Music & Vibes' : day < 5 ? 'Fri Night: Confessions' : 'Sun: Meme War';
+      return {
+        id: 'upcoming',
+        badge: 'WEEKLY THEMES',
+        title: `Next: ${next}`,
+        desc: 'Wed Music • Fri Late Night Confessions • Sun Meme War',
+        cta: 'Open Minds',
+        action: 'data-action="go-nav" data-nav="minds"',
+        subtle: true
+      };
+    }
+
+    function renderThemeNightBanner() {
+      const th = getCurrentThemeNight();
+      if (!th) return '';
+      if (th.subtle) {
+        return `<div class="surface-elevated rounded-2xl px-4 py-2.5 mb-3 flex items-center justify-between gap-3 flex-wrap text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-accent-label text-[10px] font-extrabold shrink-0">${esc(th.badge)}</span>
+            <span class="font-semibold text-sub truncate">${esc(th.title)}</span>
+          </div>
+          <span class="text-[11px] text-dim hidden sm:inline">${esc(th.desc)}</span>
+        </div>`;
+      }
+      return `<div class="surface-card accent-card-border rounded-2xl p-4 mb-3 flex items-center justify-between gap-3 flex-wrap">
+        <div class="min-w-0 space-y-1">
+          <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-accent-label">${ic('sparkles','w-3.5 h-3.5')}<span>${esc(th.badge)}</span></div>
+          <h3 class="text-sm sm:text-base font-extrabold text-main">${esc(th.title)}</h3>
+          <p class="text-xs text-sub">${esc(th.desc)}</p>
+        </div>
+        <button type="button" ${th.action} class="h-9 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs font-extrabold shrink-0 cursor-pointer transition">${esc(th.cta)}</button>
+      </div>`;
+    }
+
     // Boot & Official Google Auth Session Listener (deduplicated for fast login)
     let _bootFetched = false;
     let _lastAuthUid = '__init__';
@@ -5230,136 +4662,6 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (pid && posts.some(x => x.id === pid)) jumpPost(pid);
       else if (qRoom && getAllRooms().some(r => r.id === qRoom)) enterRoom(qRoom);
     });
-
-    // Smart 4:5 framing: fill black sidebars cleanly on vertical/square videos, keep 16:9 landscape uncropped
-    document.addEventListener('loadedmetadata', (e) => {
-      const v = e.target;
-      if (v && v.tagName === 'VIDEO' && v.videoWidth > 0 && v.videoHeight > 0) {
-        const isPortraitOrSq = v.videoHeight >= v.videoWidth * 0.92;
-        v.dataset.orient = isPortraitOrSq ? 'portrait' : 'landscape';
-        const wrap = v.closest('.video-feed-wrap');
-        if (wrap) wrap.classList.toggle('is-portrait-4-5', isPortraitOrSq);
-      }
-    }, true);
-
-    // Keep --sticky-h pixel-accurate on mobile orientation/bar resizes so previous post's Great bar never peeks
-    if (typeof ResizeObserver !== 'undefined') {
-      const _stickyHdr = document.getElementById('feedStickyHeader');
-      if (_stickyHdr) new ResizeObserver(() => syncStickyHeight()).observe(_stickyHdr);
-    }
-
-    // TikTok / YouTube style Press-and-Hold 2× Speed on feed videos
-    (() => {
-      let holdTimer = null;
-      let activeVid = null;
-      let activeBadge = null;
-
-      function clearHold() {
-        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-        if (activeVid) {
-          try { activeVid.playbackRate = 1.0; } catch {}
-          activeVid = null;
-        }
-        if (activeBadge) {
-          activeBadge.classList.add('hidden');
-          activeBadge = null;
-        }
-      }
-
-      document.addEventListener('ended', (e) => {
-        const v = e.target;
-        if (!v || v.tagName !== 'VIDEO' || v.dataset.feedVideo !== '1') return;
-        const art = v.closest('article[data-post-id]');
-        if (!art) return;
-        if (typeof trackAlgoSignal === 'function') trackAlgoSignal(art.dataset.postId, 3);
-        let next = art.nextElementSibling;
-        while (next && !(next.tagName === 'ARTICLE' && next.hasAttribute('data-post-id'))) {
-          next = next.nextElementSibling;
-        }
-        if (next) {
-          setTimeout(() => {
-            next.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 180);
-        }
-      }, true);
-
-      function syncVideoVolumeUI() {
-        const pct = videosMuted ? 0 : Math.round((prefs.videoVolume ?? 1) * 100);
-        document.querySelectorAll('[data-video-vol-slider]').forEach(s => { if (Number(s.value) !== pct) s.value = String(pct); });
-        document.querySelectorAll('[data-video-vol-label]').forEach(l => { l.textContent = videosMuted ? 'Muted' : `${pct}%`; });
-        document.querySelectorAll('video[data-feed-video="1"]').forEach(v => {
-          try { v.volume = Math.max(0, Math.min(1, prefs.videoVolume ?? 1)); v.muted = videosMuted; } catch {}
-        });
-      }
-
-      document.addEventListener('input', (e) => {
-        const s = e.target.closest('[data-video-vol-slider]');
-        if (!s) return;
-        e.stopPropagation();
-        const val = Math.max(0, Math.min(100, Number(s.value) || 0));
-        prefs.videoVolume = val / 100;
-        videosMuted = (val === 0);
-        safeSet(KEYS.vidMuted, String(videosMuted));
-        saveJ(KEYS.prefs, prefs);
-        syncVideoVolumeUI();
-        document.querySelectorAll('[data-action="toggle-video-mute"]').forEach(btn => {
-          btn.setAttribute('aria-label', videosMuted ? 'Unmute' : 'Mute');
-          btn.innerHTML = ic(videosMuted ? 'volX' : 'volOn', 'w-3.5 h-3.5');
-        });
-      });
-
-      let _autoLoadBusy = false;
-      window.addEventListener('scroll', () => {
-        if (_autoLoadBusy || isLoadingMore) return;
-        const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 450);
-        if (!nearBottom) return;
-        const filtLen = getFilteredFeed().length;
-        if (filtLen > visibleLimit) {
-          _autoLoadBusy = true;
-          visibleLimit += PAGE_SIZE;
-          renderMain();
-          setTimeout(() => { _autoLoadBusy = false; }, 350);
-        } else if (hasMoreRemote) {
-          _autoLoadBusy = true;
-          Promise.resolve(fetchMoreRemotePosts()).finally(() => { setTimeout(() => { _autoLoadBusy = false; }, 500); });
-        }
-      }, { passive: true });
-
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('[data-quality-menu]') && !e.target.closest('[data-action="toggle-video-quality-menu"]')) {
-          document.querySelectorAll('[data-quality-menu]').forEach(m => m.classList.add('hidden'));
-          openQualityMenuVidId = null;
-        }
-      });
-
-      document.addEventListener('pointerdown', (e) => {
-        const btn = e.target.closest('[data-action="toggle-video-play"]');
-        if (!btn) return;
-        const vidId = btn.dataset.videoId;
-        const v = vidId ? document.getElementById(vidId) : null;
-        if (!v) return;
-        window._justHeld2x = false;
-        clearHold();
-        holdTimer = setTimeout(() => {
-          ensureVideoSrc(v);
-          if (v.paused) playVideoSafely(v);
-          try { v.playbackRate = 2.0; } catch {}
-          activeVid = v;
-          activeBadge = document.querySelector(`[data-speed-badge="${vidId}"]`);
-          if (activeBadge) activeBadge.classList.remove('hidden');
-          window._justHeld2x = true;
-        }, 220);
-      }, { passive: true });
-
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
-        document.addEventListener(evt, () => {
-          if (activeVid) {
-            setTimeout(() => { window._justHeld2x = false; }, 120);
-          }
-          clearHold();
-        }, { passive: true });
-      });
-    })();
   </script>
 </body>
 </html>
