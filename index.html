@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Minds by SITH" />
   <link rel="manifest" id="pwaManifest" />
-  <title>Minds by SITH</title>
-  <meta name="description" content="Minds by SITH — Rooms and anonymous posts." />
+  <title>Minds by SITH — No names. No judgment. Just real talk.</title>
+  <meta name="description" content="Minds by SITH — No names. No judgment. Just real talk. A global anonymous space to share thoughts, rooms, and real conversations safely." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%23090b0f'/%3E%3Cpath d='M52 46 L86 64 C97 70 97 96 76 96 L44 96 C25 96 24 73 36 66' stroke='%23ffffff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M68 74 L34 56 C23 50 23 24 44 24 L76 24 C95 24 96 47 84 54' stroke='%23fad000' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1280,21 +1280,40 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     // Improved word-boundary safety check (prevents false positives like "upakara"/"package")
     function checkSafety(txt) {
       if (!txt) return null;
-      const c = txt.replace(/[\u200B-\u200D\uFEFF\u2063]/g, '').toLowerCase();
+      const raw = String(txt).replace(/[\u200B-\u200D\uFEFF\u2063]/g, '').toLowerCase();
+      // Normalize common leetspeak & obfuscation (e.g. f*u*c*k, p0rn, sh!t)
+      const norm = raw
+        .replace(/[@4]/g, 'a')
+        .replace(/3/g, 'e')
+        .replace(/[1!|]/g, 'i')
+        .replace(/0/g, 'o')
+        .replace(/[$5]/g, 's')
+        .replace(/7/g, 't')
+        .replace(/([a-z])\s*[._\-*]+\s*(?=[a-z])/g, '$1');
       const words = [
-        'fuck','fucking','fucker','shit','bitch','asshole','bastard','dick','pussy','cunt','slut','whore',
-        'nigger','faggot','retard','porn','xxx','xnxx','xvideos','pornhub','onlyfans','hentai','nsfw','blowjob','nude','nudes',
-        'hukanna','hukan','huththa','huththo','pakaya','kariya','ponnaya','vesi','wesi','balla','walwela'
+        'fuck','fucking','fucker','motherfucker','shit','bitch','asshole','bastard','dick','cock','penis','vagina',
+        'pussy','cunt','slut','whore','boobs','tits','dildo','blowjob','handjob','cumshot','masturbate','masturbation',
+        'rape','rapist','incest','nigger','faggot','retard','porn','porno','pornography','xxx','xnxx','xvideos',
+        'pornhub','brazzers','redtube','youporn','spankbang','chaturbate','stripchat','cam4','onlyfans','hentai',
+        'nsfw','nude','nudes','sexvideo','sexchat','escort','prostitute','walkatha','walwela',
+        'hukanna','hukanawa','hukan','huththa','huththi','huththo','pakaya','paka','kariya','ponnaya','ponni',
+        'vesi','wesi','besi','kimba','paiya','athegahana','athey','baduwa','walvideo'
       ];
-      const siUnicode = ['හුත්ත','හුක','පකය','කැරිය','වේසි','පොන්න'];
+      const siUnicode = ['හුත්ත','හුත්ති','හුක','පකය','පක','කැරිය','වේසි','වෙසි','පොන්න','පයිය','කිම්බ','බඩුව','වල්කතා','වල් වීඩියෝ','සෙක්ස්'];
       for (const w of words) {
-        if (new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`, 'i').test(c)) {
-          return 'Inappropriate or adult words are blocked automatically.';
+        const re = new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`, 'i');
+        if (re.test(raw) || re.test(norm)) {
+          return 'Explicit, abusive, or adult content is blocked automatically.';
         }
       }
-      for (const w of siUnicode) if (c.includes(w)) return 'Inappropriate words are blocked automatically.';
-      if ((c.match(/https?:\/\/[^\s]+/g) || []).length >= 2) return 'Spam guard: max 1 link per post.';
-      if (/\b(bit\.ly|tinyurl\.com|grabify|iplogger)\b/i.test(c)) return 'Shortened/tracking links are blocked.';
+      if (/\b(18\+|nsfw|wal\s*katha|wal\s*video|athe\s*gahana|sex\s*chat|sex\s*video|free\s*nudes)\b/i.test(raw)) {
+        return 'Explicit or adult content is blocked automatically.';
+      }
+      for (const w of siUnicode) if (raw.includes(w)) return 'Explicit, abusive, or adult content is blocked automatically.';
+      if ((raw.match(/https?:\/\/[^\s]+/g) || []).length >= 2) return 'Spam guard: max 1 link per post.';
+      if (/\b(bit\.ly|tinyurl\.com|grabify|iplogger|pornhub|xvideos|xnxx|onlyfans|brazzers|chaturbate|stripchat)\b/i.test(raw)) {
+        return 'Adult, shortened, or tracking links are blocked.';
+      }
       return null;
     }
 
@@ -2317,7 +2336,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                   <span class="text-[17px] font-extrabold tracking-[0.06em] text-main">Minds</span>
                   <span class="text-[10px] font-bold tracking-[0.14em] text-accent-label uppercase">SITH</span>
                 </div>
-                <span class="text-[10.5px] font-medium text-dim tracking-wide">Community</span>
+                <span class="text-[10px] font-medium text-dim tracking-wide">No names. No judgment.</span>
               </div>
             </div>
           </button>
