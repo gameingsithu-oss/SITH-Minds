@@ -4627,6 +4627,43 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (currentUser && _bootFetched) ensureUserPersonalRoom();
       renderAll();
     };
+    // Lightweight Live Presence (0 DB writes — powers Admin Panel "Live Online Now")
+    let _presenceCh = null;
+    function syncLivePresence() {
+      if (!sb) return;
+      try {
+        if (!_presenceCh) {
+          _presenceCh = sb.channel('minds-live-presence', {
+            config: { presence: { key: visitorId } }
+          });
+          _presenceCh.subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              _presenceCh.track({
+                vid: visitorId,
+                name: currentUser ? getUserDisplayName() : 'Guest',
+                email: currentUser?.email || '',
+                isGuest: !currentUser,
+                room: activeRoomId || nav || 'home',
+                device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+                onlineSince: new Date().toISOString()
+              }).catch(() => {});
+            }
+          });
+        } else {
+          _presenceCh.track({
+            vid: visitorId,
+            name: currentUser ? getUserDisplayName() : 'Guest',
+            email: currentUser?.email || '',
+            isGuest: !currentUser,
+            room: activeRoomId || nav || 'home',
+            device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+            onlineSince: new Date().toISOString()
+          }).catch(() => {});
+        }
+      } catch {}
+    }
+    if (sb) syncLivePresence();
+
     if (sb && sb.auth) {
       sb.auth.getSession().then(({ data }) => applyAuthSession(data?.session?.user || null)).catch(() => { authChecked = true; });
       sb.auth.onAuthStateChange((_event, session) => applyAuthSession(session?.user || null));
