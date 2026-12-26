@@ -2208,13 +2208,32 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
             </div>
           </div>` : ''}
 
-          <div class="flex items-center justify-between text-[13px] text-dim">
-            <div class="flex items-center gap-2 font-medium text-sub">
+          <div class="flex items-center justify-between gap-2 flex-wrap text-[13px] text-dim">
+            <div class="flex items-center gap-2 font-medium text-sub flex-wrap">
               ${authorIcon}
               <span>${isMinds ? 'Posting anonymously in <strong class="text-main">Minds</strong>' : `Posting as <strong class="text-main">${esc(r.name)}</strong> <span class="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-accent-label text-[10px] font-bold ml-1">Owner</span>`}</span>
+              ${isMinds ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">${ic('shield','w-3 h-3')}<span>Name &amp; photo hidden</span></span>` : ''}
             </div>
             <span class="flex items-center gap-2"><span id="draftLbl" class="text-[10px] font-semibold text-accent-label ${compState.text.trim()?'':'hidden'}">Draft saved</span><span id="compChar" class="font-mono-code text-xs tabular-nums">${compState.text.length}/500</span></span>
           </div>
+
+          ${isMinds ? `<div class="space-y-2">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${[['#Confession','Confession'],['#Question','Question'],['#Advice','Advice'],['#LateNight','Late Night'],['#Funny','Funny'],['#Rant','Rant']].map(([tag, lbl]) => {
+                const active = compState.text.includes(tag);
+                return `<button type="button" data-action="toggle-minds-tag" data-tag="${tag}" class="h-7 px-2.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border cursor-pointer transition ${active ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]' : 'surface-elevated text-sub border-[var(--border-subtle)] hover:border-[var(--accent)]'}">${lbl}</button>`;
+              }).join('')}
+            </div>
+            ${!compState.text.trim() ? `<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <span class="text-[10.5px] font-bold text-dim shrink-0">Try:</span>
+              ${[
+                ['මම වැරදිද? ', 'මම වැරදිද?'],
+                ['කාටවත් කියපු නැති රහසක්: ', 'රහසක්...'],
+                ['ඔයාලගේ අවංක අදහසක් ඕනේ: ', 'අදහසක් ඕනේ...'],
+                ['අද රෑ හිතට ආපු කතාවක්: ', 'රෑ කතාවක්...']
+              ].map(([starter, label]) => `<button type="button" data-action="use-minds-starter" data-starter="${esc(starter)}" class="h-6 px-2.5 rounded-lg bg-[var(--accent-soft)] text-accent-label text-[10.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90">${label}</button>`).join('')}
+            </div>` : ''}
+          </div>` : ''}
 
           <textarea id="compInput" rows="3" maxlength="500" aria-label="Write post" placeholder="${esc(isMinds ? t.mindsPh : t.roomPh)}" class="w-full resize-none bg-transparent text-[15.5px] leading-relaxed text-main placeholder:text-[var(--text-muted)] focus:outline-none surface-elevated rounded-xl p-3">${esc(compState.text)}</textarea>
           <div id="crisisBanner">${hasCrisis(compState.text) ? crisisBannerHtml() : ''}</div>
@@ -4112,6 +4131,33 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           renderAll();
           openFeedPrefsModal();
           toast('Room unblocked');
+          break;
+        }
+        case 'toggle-minds-tag': {
+          const tg = btn.dataset.tag || '';
+          if (!tg) break;
+          if (compState.text.includes(tg)) {
+            compState.text = compState.text.replace(new RegExp('\\s*' + tg + '\\b', 'g'), '').trimEnd();
+          } else {
+            const sep = compState.text.trim() ? ' ' : '';
+            if (compState.text.length + sep.length + tg.length <= 500) {
+              compState.text = compState.text.trimEnd() + sep + tg;
+            }
+          }
+          saveDraftNow();
+          refreshActiveComposer();
+          const ci = getActiveComposerMount()?.querySelector('#compInput');
+          if (ci) { ci.focus(); ci.setSelectionRange(ci.value.length, ci.value.length); }
+          break;
+        }
+        case 'use-minds-starter': {
+          const st = btn.dataset.starter || '';
+          if (!st) break;
+          compState.text = st;
+          saveDraftNow();
+          refreshActiveComposer();
+          const ci = getActiveComposerMount()?.querySelector('#compInput');
+          if (ci) { ci.focus(); ci.setSelectionRange(ci.value.length, ci.value.length); }
           break;
         }
         case 'open-feed-prefs': openFeedPrefsModal(); break;
