@@ -823,6 +823,7 @@
       lastPost: 'sith_minds_last_post_ms',
       activeIdentity: 'sith_minds_active_identity_v1',
       draft: 'sith_minds_draft_v1',
+      algo: 'sith_minds_algo_v1',
       pinned: 'sith_minds_pinned_v1'
     };
 
@@ -968,6 +969,70 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     let savedIds = new Set(loadJ(KEYS.saved, []));
     let mutedIds = new Set(loadJ(KEYS.muted, []));
+    const defaultAlgoProfile = () => ({
+      roomScores: {},
+      typeScores: { video: 0, photo: 0, audio: 0, text: 0 },
+      seenAt: {},
+      notInterestedIds: [],
+      blockedRooms: []
+    });
+    let algoProfile = Object.assign(defaultAlgoProfile(), loadJ(KEYS.algo, {}) || {});
+    if (!algoProfile.roomScores || typeof algoProfile.roomScores !== 'object') algoProfile.roomScores = {};
+    if (!algoProfile.typeScores || typeof algoProfile.typeScores !== 'object') algoProfile.typeScores = { video: 0, photo: 0, audio: 0, text: 0 };
+    if (!algoProfile.seenAt || typeof algoProfile.seenAt !== 'object') algoProfile.seenAt = {};
+    let notInterestedSet = new Set(Array.isArray(algoProfile.notInterestedIds) ? algoProfile.notInterestedIds : []);
+    let blockedRoomSet = new Set(Array.isArray(algoProfile.blockedRooms) ? algoProfile.blockedRooms : []);
+    let SESSION_SEED = Math.floor(Math.random() * 1000000) + 1;
+
+    function saveAlgoProfile() {
+      // Keep seenAt compact (latest 200 posts)
+      const seenKeys = Object.keys(algoProfile.seenAt);
+      if (seenKeys.length > 200) {
+        seenKeys.sort((a, b) => (algoProfile.seenAt[b] || 0) - (algoProfile.seenAt[a] || 0));
+        const nextSeen = {};
+        seenKeys.slice(0, 200).forEach(k => { nextSeen[k] = algoProfile.seenAt[k]; });
+        algoProfile.seenAt = nextSeen;
+      }
+      algoProfile.notInterestedIds = [...notInterestedSet];
+      algoProfile.blockedRooms = [...blockedRoomSet];
+      saveJ(KEYS.algo, algoProfile);
+    }
+    function getPostContentType(p) {
+      if (!p) return 'text';
+      if (p.videoUrl || (p.photoUrl && isVideoUrl(p.photoUrl))) return 'video';
+      if (p.photoUrl) return 'photo';
+      if (p.audioUrl) return 'audio';
+      return 'text';
+    }
+    function recordAlgoSignal(postOrRoomId, roomDelta = 0, typeDelta = 0, markSeen = false) {
+      try {
+        let p = null, rid = null;
+        if (typeof postOrRoomId === 'string') rid = postOrRoomId;
+        else if (postOrRoomId && postOrRoomId.id) { p = postOrRoomId; rid = p.roomId; }
+        if (rid) {
+          const cur = Number(algoProfile.roomScores[rid] || 0);
+          algoProfile.roomScores[rid] = Math.max(-25, Math.min(25, +(cur + roomDelta).toFixed(2)));
+        }
+        if (p && typeDelta) {
+          const tp = getPostContentType(p);
+          const curT = Number(algoProfile.typeScores[tp] || 0);
+          algoProfile.typeScores[tp] = Math.max(-25, Math.min(25, +(curT + typeDelta).toFixed(2)));
+        }
+        if (p && markSeen) {
+          algoProfile.seenAt[p.id] = Date.now();
+        }
+        saveAlgoProfile();
+      } catch {}
+    }
+    function seededJitter(idStr, seed) {
+      let h = (seed ^ 0x811c9dc5) >>> 0;
+      const s = String(idStr || '');
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return (h % 10000) / 10000; // 0..1 deterministic per session
+    }
     let myPostIds = new Set(loadJ(KEYS.myPosts, []));
     let myReplyIds = new Set(loadJ(KEYS.myReplies, []));
     let myVotes = loadJ(KEYS.votes, {});
@@ -1885,7 +1950,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     const replyLabel = (n) => `${n} ${n === 1 ? 'mind' : 'minds'}`;
     const getActivePosts = () => {
       const now = Date.now();
-      return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !isRemovedRoom(getRoom(p.roomId)) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
+      return posts.filter(p => p.status === 'active' && !mutedIds.has(p.id) && !notInterestedSet.has(p.id) && (activeRoomId === p.roomId || !blockedRoomSet.has(p.roomId)) && !isRemovedRoom(getRoom(p.roomId)) && (!p.expiresAtMs || p.expiresAtMs > now) && hasPostPayload(p));
     };
 
     function getFilteredFeed() {
@@ -1931,7 +1996,21 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const { repliesCnt, greatCnt, viewsCnt, pollCnt, mediaBonus } = engScore(p);
         const ageH = Math.max(0.25, (nowMs - safeTime(p)) / 3600000);
         const eng = viewsCnt * 0.6 + repliesCnt * 6 + greatCnt * 5 + pollCnt * 2 + mediaBonus;
-        return (eng + 12) / Math.pow(ageH + 2, 1.35);
+        const base = (eng + 12) / Math.pow(ageH + 2, 1.35);
+        // Personalized affinity (rooms + content type like video/photo/audio/text)
+        const roomAff = Number(algoProfile.roomScores[p.roomId] || 0);
+        const typeAff = Number(algoProfile.typeScores[getPostContentType(p)] || 0);
+        const affMult = Math.max(0.25, Math.min(2.2, 1 + (roomAff * 0.04) + (typeAff * 0.06)));
+        // Seen cooldown: push already-seen posts down so fresh content greets you on every visit
+        const seenMs = Number(algoProfile.seenAt[p.id] || 0);
+        let seenPenalty = 1;
+        if (seenMs > 0) {
+          const hrsSinceSeen = (nowMs - seenMs) / 3600000;
+          seenPenalty = hrsSinceSeen < 2 ? 0.35 : (hrsSinceSeen < 24 ? 0.58 : 0.8);
+        }
+        // Per-session rotation jitter so the feed never freezes in the same order
+        const jitter = 0.72 + seededJitter(p.id, SESSION_SEED) * 0.68;
+        return base * affMult * seenPenalty * jitter;
       };
       const topRank = (p) => {
         const { repliesCnt, greatCnt, viewsCnt, pollCnt } = engScore(p);
@@ -2408,6 +2487,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const p = posts.find(x => x.id === pid);
       if (!p) return;
       const isExp = openReplies.has(pid);
+      if (isExp) recordAlgoSignal(p, 0.8, 0.5, true);
       const safeId = (window.CSS && CSS.escape) ? CSS.escape(pid) : String(pid).replace(/"/g, '\\"');
       const videoSrc = resolveMediaSrc(p.videoUrl, p.videoRef);
       const origVidId = 'vid-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
@@ -2539,7 +2619,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
                 <button type="button" data-action="open-zen" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('max2','w-3.5 h-3.5')}Full View</button>
                 <button type="button" data-action="copy-share" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('share','w-3.5 h-3.5')}Share</button>
                 ${p.isMine && !isEditing && (Date.now()-new Date(p.created_at).getTime()<=300000) ? `<button type="button" data-action="start-edit-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-main flex items-center gap-2 cursor-pointer">${ic('pencil','w-3.5 h-3.5')}Edit</button>` : ''}
-                ${!p.isMine ? `<button type="button" data-action="mute-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-sub flex items-center gap-2 cursor-pointer">${ic('eyeOff','w-3.5 h-3.5')}Hide</button><button type="button" data-action="report-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('flag','w-3.5 h-3.5')}Report</button>` : ''}
+                ${!p.isMine ? `<button type="button" data-action="not-interested" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-sub flex items-center gap-2 cursor-pointer">${ic('eyeOff','w-3.5 h-3.5')}Not interested</button>${p.roomId !== 'minds' ? `<button type="button" data-action="block-room" data-room-id="${esc(p.roomId)}" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('ban','w-3.5 h-3.5')}Block room</button>` : `<button type="button" data-action="mute-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-sub flex items-center gap-2 cursor-pointer">${ic('x','w-3.5 h-3.5')}Hide post</button>`}<button type="button" data-action="report-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('flag','w-3.5 h-3.5')}Report</button>` : ''}
                 ${isOwner ? `<button type="button" data-action="toggle-pin-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-accent-label flex items-center gap-2 cursor-pointer">${ic('pin','w-3.5 h-3.5')}${(p.pinned || pinnedPostIds.has(p.id)) ? 'Unpin' : 'Pin post'}</button>` : ''}
                 ${canDelete ? `<button type="button" data-action="ask-delete-post" data-post-id="${esc(p.id)}" class="w-full px-2.5 py-2 rounded-lg hover-surface text-rose-label flex items-center gap-2 cursor-pointer">${ic('trash','w-3.5 h-3.5')}Delete</button>` : ''}
               </div>` : ''}`}
@@ -2935,6 +3015,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     }
     function enterRoom(rid) {
       if (compState.recording && activeRoomId !== rid) stopMic();
+      if (rid) recordAlgoSignal(rid, 1.0, 0, false);
       nav = 'rooms'; activeRoomId = rid; visibleLimit = 15; confirmDeletePostId = null; editingPostId = null;
       resetSearchBox(); renderAll(); if (typeof syncLivePresence === 'function') syncLivePresence(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -3278,6 +3359,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       }
       const cur = myReacts[pid] || [];
       const already = cur.includes('great');
+      recordAlgoSignal(p, already ? -1.0 : 2.2, already ? -0.6 : 1.2, true);
 
       if (!p.reactions) p.reactions = { great: 0 };
       if (already) {
@@ -3584,6 +3666,38 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       };
     }
 
+    function openFeedPrefsModal() {
+      const blockedList = [...blockedRoomSet].map(rid => {
+        const rm = getRoom(rid);
+        return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface-elevated text-xs">
+          <span class="font-bold text-main truncate">${esc(rm ? rm.name : rid)}</span>
+          <button type="button" data-action="unblock-room" data-room-id="${esc(rid)}" class="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-accent-label font-bold cursor-pointer">Unblock</button>
+        </div>`;
+      }).join('');
+      const ts = algoProfile.typeScores || {};
+      const typeChips = ['video', 'photo', 'audio', 'text'].map(k => {
+        const v = Number(ts[k] || 0);
+        const cls = v > 0 ? 'text-emerald-400' : (v < 0 ? 'text-rose-label' : 'text-dim');
+        return `<div class="px-3 py-2 rounded-xl surface-elevated text-center"><div class="text-[10px] uppercase text-dim font-bold">${k}</div><div class="text-sm font-extrabold font-mono-code ${cls}">${v > 0 ? '+' : ''}${v.toFixed(1)}</div></div>`;
+      }).join('');
+      showModal('Feed Preferences & Blocked', 'Personalize what you see and manage blocked rooms.', `
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-sub">Content Taste Score (on this device)</div>
+            <div class="grid grid-cols-4 gap-2">${typeChips}</div>
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-sub">Blocked Rooms (${blockedRoomSet.size})</div>
+            ${blockedList || '<p class="text-xs text-dim py-2">No blocked rooms.</p>'}
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-sub">Hidden / Not Interested Posts (${notInterestedSet.size})</div>
+            <button type="button" data-action="reset-algo-prefs" class="w-full h-9 rounded-xl surface-elevated border border-rose-500/30 text-rose-label text-xs font-bold cursor-pointer">Reset Hidden Posts &amp; Feed Taste</button>
+          </div>
+          <p class="text-[11px] text-dim leading-relaxed">Note: Real IP-address blocking requires a backend server that logs sender IPs. This browser app keeps your blocked rooms and hidden posts privately on your device.</p>
+        </div>`);
+    }
+
     function openStudio() {
       showModal('Settings', 'Display, language and playback.', `
         <div class="space-y-2"><div class="text-xs font-bold text-sub">Theme</div><div class="grid grid-cols-2 gap-2">
@@ -3608,6 +3722,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           </button>
         </div>
         <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+          <button type="button" data-action="open-feed-prefs" class="w-full h-10 rounded-xl surface-elevated hover:border-[var(--accent)] text-xs font-bold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer">${ic('sliders','w-4 h-4 text-accent-label')}<span>Feed Preferences &amp; Blocked (${blockedRoomSet.size + notInterestedSet.size})</span></button>
+          <button type="button" data-action="shuffle-feed-now" class="w-full h-10 rounded-xl surface-elevated hover:border-[var(--accent)] text-xs font-bold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer">${ic('sparkles','w-4 h-4 text-accent-label')}<span>Shuffle Feed Now</span></button>
           <button type="button" data-action="open-reports-viewer" class="w-full h-10 rounded-xl surface-elevated hover:border-[var(--accent)] text-xs font-bold text-sub hover:text-main flex items-center justify-center gap-2 cursor-pointer">${ic('flag','w-4 h-4 text-rose-label')}<span>View Reports</span></button>
         </div>
         ${deferredInstallPrompt ? `<div class="space-y-2"><button type="button" data-action="install-pwa" class="w-full h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer">${ic('dl','w-4 h-4')}<span>Install Minds App</span></button></div>` : ''}`);
@@ -3966,7 +4082,58 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           }
           break;
         }
-        case 'mute-post': if (!requireAuth('hide posts')) break; mutedIds.add(pid); saveJ(KEYS.muted, [...mutedIds]); renderAll(); toast('Hidden from feed'); break;
+        case 'mute-post': mutedIds.add(pid); saveJ(KEYS.muted, [...mutedIds]); openPostMenuId = null; renderAll(); toast('Hidden from feed'); break;
+        case 'not-interested': {
+          const pNI = posts.find(x => x.id === pid);
+          notInterestedSet.add(pid);
+          if (pNI) recordAlgoSignal(pNI, -2.8, -3.5, true);
+          else saveAlgoProfile();
+          openPostMenuId = null;
+          renderAll();
+          toast('Not interested — showing fewer like this');
+          break;
+        }
+        case 'block-room': {
+          const rId = btn.dataset.roomId || '';
+          if (rId && rId !== 'minds') {
+            blockedRoomSet.add(rId);
+            recordAlgoSignal(rId, -10, 0, false);
+            if (activeRoomId === rId) { activeRoomId = null; nav = 'home'; }
+            openPostMenuId = null;
+            renderAll();
+            toast(`Blocked room: ${getRoom(rId).name}`);
+          }
+          break;
+        }
+        case 'unblock-room': {
+          const rId = btn.dataset.roomId || '';
+          blockedRoomSet.delete(rId);
+          saveAlgoProfile();
+          renderAll();
+          openFeedPrefsModal();
+          toast('Room unblocked');
+          break;
+        }
+        case 'open-feed-prefs': openFeedPrefsModal(); break;
+        case 'shuffle-feed-now':
+          SESSION_SEED = Math.floor(Math.random() * 1000000) + 1;
+          closeModal();
+          nav = 'home'; activeRoomId = null;
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          toast('Feed shuffled with a fresh order!');
+          break;
+        case 'reset-algo-prefs':
+          notInterestedSet.clear();
+          algoProfile.roomScores = {};
+          algoProfile.typeScores = { video: 0, photo: 0, audio: 0, text: 0 };
+          algoProfile.seenAt = {};
+          SESSION_SEED = Math.floor(Math.random() * 1000000) + 1;
+          saveAlgoProfile();
+          renderAll();
+          openFeedPrefsModal();
+          toast('Feed preferences & hidden posts reset');
+          break;
         case 'report-post': openReportModal(pid); break;
         case 'start-edit-post': {
           const p = posts.find(x => x.id === pid);
