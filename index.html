@@ -814,7 +814,8 @@
       OWN_S: '\u2063OWN:', OWN_E: ':OWN\u2063',
       DL_S: '\u2063DL:', DL_E: ':DL\u2063',
       RPT_S: '\u2063RPT:', RPT_E: ':RPT\u2063',
-      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063'
+      PIN_S: '\u2063PIN:', PIN_E: ':PIN\u2063',
+      LK_S: '\u2063LK:', LK_E: ':LK\u2063'
     };
 
     const REMOVED_ROOM_IDS = new Set(['general', 'latenight', 'campus', 'confessions', 'advice']);
@@ -1366,6 +1367,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (cw) packed += `${TAGS.CW_S}${cw}${TAGS.CW_E}`;
       if (meta.postedAsOwner) packed += `${TAGS.OWN_S}1${TAGS.OWN_E}`;
       if (meta.pinned) packed += `${TAGS.PIN_S}1${TAGS.PIN_E}`;
+      if (typeof meta.likesOffset === 'number' && !isNaN(meta.likesOffset) && meta.likesOffset !== 0) packed += `${TAGS.LK_S}${Math.round(meta.likesOffset)}${TAGS.LK_E}`;
       if (meta.postedAsOwner && meta.allowDownload === false) packed += `${TAGS.DL_S}0${TAGS.DL_E}`;
       if (meta.audioUrl && (meta.photoUrl || meta.videoUrl)) packed += `${TAGS.A_S}${meta.audioUrl}${TAGS.A_E}`;
       if (meta.pollOptions && meta.pollOptions.length >= 2) {
@@ -1387,6 +1389,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const cw = extractTag(c, TAGS.CW_S, TAGS.CW_E); c = cw.rest;
       const own = extractTag(c, TAGS.OWN_S, TAGS.OWN_E); c = own.rest;
       const pin = extractTag(c, TAGS.PIN_S, TAGS.PIN_E); c = pin.rest;
+      const lk = extractTag(c, TAGS.LK_S, TAGS.LK_E); c = lk.rest;
+      const likesOffset = (lk.val !== null && lk.val !== '' && !isNaN(parseInt(lk.val, 10))) ? parseInt(lk.val, 10) : 0;
       const dl = extractTag(c, TAGS.DL_S, TAGS.DL_E); c = dl.rest;
       let pollMode = raw.poll_mode === 'duel' ? 'duel' : 'poll', pollOptions = Array.isArray(raw.poll_options) ? raw.poll_options : null;
       const du = extractTag(c, TAGS.D_S, TAGS.D_E); if (du.val && !pollOptions) { try { pollOptions = JSON.parse(du.val); pollMode = 'duel'; } catch {} } c = du.rest;
@@ -1412,7 +1416,8 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         }
       });
       const colLikes = Number(raw.likes_count ?? raw.likes ?? 0);
-      if (colLikes > 0 && reactions.great === 0) reactions.great = colLikes;
+      if (likesOffset !== 0) reactions.great = Math.max(0, reactions.great + likesOffset);
+      else if (colLikes > 0 && reactions.great === 0) reactions.great = colLikes;
 
       return {
         isRoom: false,
@@ -1432,6 +1437,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           edited_at: raw.edited_at || null,
           postedAsOwner: Boolean(raw.posted_as_owner) || own.val === '1',
           pinned: Boolean(raw.pinned) || pin.val === '1' || pinnedPostIds.has(raw.id),
+          likesOffset,
           allowDownload: typeof raw.allow_download === 'boolean' ? raw.allow_download : dl.val !== '0',
           replies
         }
@@ -3403,7 +3409,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const repacked = packPostContent(nxt, {
             roomId: p.roomId, contentWarning: p.contentWarning, postedAsOwner: p.postedAsOwner,
             allowDownload: p.allowDownload, audioUrl: p.audioUrl, photoUrl: p.photoUrl, videoUrl: p.videoUrl,
-            pollOptions: p.pollOptions, pollMode: p.pollMode, expiresAtMs: p.expiresAtMs
+            pollOptions: p.pollOptions, pollMode: p.pollMode, expiresAtMs: p.expiresAtMs, pinned: Boolean(p.pinned || pinnedPostIds.has(p.id)), likesOffset: p.likesOffset || 0
           });
           const { error } = await sb.from('posts').update({ content: repacked }).eq('id', pid);
           if (error) { p.displayContent = prevContent; p.edited_at = prevEdited; renderAll(); return toast('Update blocked by Supabase policy', 'warn'); }
@@ -4510,6 +4516,24 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           posts.unshift(res.post);
           renderMain();
         })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'posts' }, (payload) => {
+          const row = payload?.new;
+          if (!row || !row.id) return;
+          const idx = posts.findIndex(p => p.id === row.id);
+          if (idx === -1) return;
+          const oldP = posts[idx];
+          const res = parseRaw(row, oldP.replies || []);
+          if (res.isRoom) return;
+          // Preserve real rx count from replies if already loaded
+          const realRx = Math.max(0, (oldP.reactions?.great || 0) - (oldP.likesOffset || 0));
+          const updated = res.post;
+          updated.reactions = { great: Math.max(0, realRx + (updated.likesOffset || 0)) };
+          if (updated.reactions.great === 0 && Number(row.likes_count || 0) > 0 && (updated.likesOffset || 0) === 0) {
+            updated.reactions.great = Number(row.likes_count);
+          }
+          posts[idx] = updated;
+          renderMain();
+        })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'posts' }, (payload) => {
           const oldId = payload?.old?.id;
           if (!oldId) return;
@@ -4629,7 +4653,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           const repacked = packPostContent(p.displayContent || '', {
             roomId: p.roomId, contentWarning: p.contentWarning, postedAsOwner: p.postedAsOwner,
             allowDownload: p.allowDownload, audioUrl: p.audioUrl, photoUrl: p.photoUrl, videoUrl: p.videoUrl,
-            pollOptions: p.pollOptions, pollMode: p.pollMode, expiresAtMs: p.expiresAtMs, pinned: willPin
+            pollOptions: p.pollOptions, pollMode: p.pollMode, expiresAtMs: p.expiresAtMs, pinned: willPin, likesOffset: p.likesOffset || 0
           });
           await sb.from('posts').update({ content: repacked }).eq('id', pid);
         } catch {}
