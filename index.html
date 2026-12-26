@@ -215,6 +215,10 @@
     @keyframes ptrSpin { to { transform: rotate(360deg); } }
     .ptr-spin { animation: ptrSpin 0.8s linear infinite; }
 
+    /* Prevent accidental horizontal rubber-band overflow on mobile without breaking sticky */
+    html, body { overflow-x: clip; max-width: 100%; }
+    button, a, [data-action] { touch-action: manipulation; }
+
     /* Mobile Bottom Nav & Safe Area */
     :root { --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
     .mobile-nav-safe {
@@ -349,9 +353,24 @@
         max-height: calc(100dvh - var(--sticky-h) - 68px - var(--safe-b));
         padding: 6px 0 8px 0 !important;
       }
+      /* Prevent mobile keyboard or open comments from crushing snap cards */
+      html.snap-comments-open {
+        scroll-snap-type: none !important;
+      }
+      .tiktok-feed-mode > article[data-post-id].comments-expanded {
+        height: auto !important;
+        max-height: none !important;
+        min-height: 420px;
+        overflow: visible !important;
+      }
+      .tiktok-feed-mode > article[data-post-id].comments-expanded .post-inline-comments-box {
+        min-height: 300px;
+        max-height: 68dvh;
+      }
       #feedMount:not(.tiktok-feed-mode) {
         padding-bottom: calc(88px + var(--safe-b));
       }
+      #mobileBottomNav button { min-width: 0; }
     }
     /* Normal scroll mode inline comments box sizing */
     #feedMount:not(.tiktok-feed-mode) .post-inline-comments-box {
@@ -998,7 +1017,9 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     function syncStickyHeight() {
       const hdr = document.getElementById('feedStickyHeader');
       if (!hdr) return;
-      const topGap = window.matchMedia('(min-width: 1024px)').matches ? 0 : 56; // mobile header h-14 = 56px
+      const mobHdr = document.querySelector('header.lg\\:hidden');
+      const isDesk = window.matchMedia('(min-width: 1024px)').matches;
+      const topGap = isDesk ? 0 : Math.ceil((mobHdr && mobHdr.getBoundingClientRect().height) || 56);
       const h = Math.ceil(hdr.getBoundingClientRect().height) + topGap;
       if (h > 40) document.documentElement.style.setProperty('--sticky-h', h + 'px');
       return h;
@@ -1891,6 +1912,42 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         const q = searchQuery.toLowerCase();
         list = list.filter(p => (p.displayContent || '').toLowerCase().includes(q) || getRoom(p.roomId).name.toLowerCase().includes(q));
       }
+      const safeTime = (p) => {
+        const ms = Date.parse(p && p.created_at ? p.created_at : '');
+        return Number.isFinite(ms) ? ms : 0;
+      };
+      const engScore = (p) => {
+        const repliesCnt = Array.isArray(p.replies) ? p.replies.length : 0;
+        const greatCnt = Number(p.reactions?.great || 0);
+        const viewsCnt = Number(p.views || 0);
+        const pollCnt = Array.isArray(p.pollVotes)
+          ? p.pollVotes.reduce((acc, v) => acc + (Number(v) || 0), 0)
+          : (p.pollVotes && typeof p.pollVotes === 'object' ? Object.values(p.pollVotes).reduce((acc, v) => acc + (Number(v) || 0), 0) : 0);
+        const mediaBonus = (p.photoUrl || p.videoUrl || p.audioUrl) ? 4 : 0;
+        return { repliesCnt, greatCnt, viewsCnt, pollCnt, mediaBonus };
+      };
+      const nowMs = Date.now();
+      const homeRank = (p) => {
+        const { repliesCnt, greatCnt, viewsCnt, pollCnt, mediaBonus } = engScore(p);
+        const ageH = Math.max(0.25, (nowMs - safeTime(p)) / 3600000);
+        const eng = viewsCnt * 0.6 + repliesCnt * 6 + greatCnt * 5 + pollCnt * 2 + mediaBonus;
+        return (eng + 12) / Math.pow(ageH + 2, 1.35);
+      };
+      const topRank = (p) => {
+        const { repliesCnt, greatCnt, viewsCnt, pollCnt } = engScore(p);
+        const ageH = Math.max(0.5, (nowMs - safeTime(p)) / 3600000);
+        const eng = viewsCnt * 0.8 + repliesCnt * 8 + greatCnt * 6 + pollCnt * 2;
+        return eng / Math.pow(ageH + 6, 0.7);
+      };
+
+      // Deduplicate by post id just in case realtime + fetch raced
+      const seenIds = new Set();
+      list = list.filter(p => {
+        if (!p || !p.id || seenIds.has(p.id)) return false;
+        seenIds.add(p.id);
+        return true;
+      });
+
       list.sort((a, b) => {
         if (activeRoomId) {
           const pa = (a.pinned || pinnedPostIds.has(a.id)) ? 1 : 0;
@@ -1898,12 +1955,32 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
           if (pb !== pa) return pb - pa;
         }
         if (nav === 'trending') {
-          const sa = (a.views||0) + a.replies.length * 6 + (a.reactions?.great || 0) * 4;
-          const sbS = (b.views||0) + b.replies.length * 6 + (b.reactions?.great || 0) * 4;
-          if (sbS !== sa) return sbS - sa;
+          const diff = topRank(b) - topRank(a);
+          if (Math.abs(diff) > 1e-6) return diff;
+          return safeTime(b) - safeTime(a);
         }
-        return new Date(b.created_at) - new Date(a.created_at);
+        if (nav === 'home' && !activeRoomId && !searchQuery.trim() && activeFilter === 'all') {
+          const diff = homeRank(b) - homeRank(a);
+          if (Math.abs(diff) > 1e-6) return diff;
+        }
+        return safeTime(b) - safeTime(a);
       });
+
+      // Gentle room diversity on Home feed so 1 room doesn't monopolize consecutive slots
+      if (nav === 'home' && !activeRoomId && !searchQuery.trim() && activeFilter === 'all' && list.length > 3) {
+        const result = [];
+        const pool = list.slice();
+        while (pool.length) {
+          const lastRoom = result.length ? result[result.length - 1].roomId : null;
+          let pickIdx = 0;
+          if (lastRoom && pool[0].roomId === lastRoom) {
+            const alt = pool.findIndex((item, idx) => idx > 0 && idx <= 5 && item.roomId !== lastRoom);
+            if (alt !== -1) pickIdx = alt;
+          }
+          result.push(pool.splice(pickIdx, 1)[0]);
+        }
+        return result;
+      }
       return list;
     }
 
@@ -2346,6 +2423,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
         btn.innerHTML = `${mindBrainSvg('w-5 h-5')}<span>${p.replies.length > 0 ? p.replies.length : 'Minds'}</span>`;
       });
 
+      document.querySelectorAll(`article[data-post-id="${safeId}"]`).forEach(art => {
+        art.classList.toggle('comments-expanded', isExp);
+      });
+      document.documentElement.classList.toggle('snap-comments-open', document.documentElement.classList.contains('snap-feed-active') && openReplies.size > 0);
       document.querySelectorAll(`article[data-post-id="${safeId}"] .post-body-slot`).forEach(bodySlot => {
         bodySlot.classList.toggle('hidden', isExp);
       });
@@ -2532,6 +2613,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const isCleanHome = (nav === 'home' && !activeRoomId && !searchQuery.trim());
       const isSnapFeed = isCleanHome && prefs.feedMode !== 'scroll';
       document.documentElement.classList.toggle('snap-feed-active', isSnapFeed);
+      document.documentElement.classList.toggle('snap-comments-open', isSnapFeed && openReplies.size > 0);
       feed.classList.toggle('tiktok-feed-mode', isSnapFeed);
       const pcArrows = document.getElementById('pcScrollArrows');
       if (pcArrows) pcArrows.classList.toggle('lg:hidden', !isSnapFeed);
@@ -2849,16 +2931,17 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     function goNav(n) {
       if (compState.recording) stopMic();
       nav = n; activeRoomId = null; visibleLimit = 15; confirmDeletePostId = null; editingPostId = null;
-      resetSearchBox(); renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      resetSearchBox(); renderAll(); if (typeof syncLivePresence === 'function') syncLivePresence(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function enterRoom(rid) {
       if (compState.recording && activeRoomId !== rid) stopMic();
       nav = 'rooms'; activeRoomId = rid; visibleLimit = 15; confirmDeletePostId = null; editingPostId = null;
-      resetSearchBox(); renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      resetSearchBox(); renderAll(); if (typeof syncLivePresence === 'function') syncLivePresence(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function jumpPost(id) {
       const p = posts.find(x => x.id === id);
       if (!p) return;
+      activeFilter = 'all';
       if (p.roomId === 'minds') { nav = 'minds'; activeRoomId = null; }
       else { nav = 'rooms'; activeRoomId = p.roomId; }
       confirmDeletePostId = null; editingPostId = null;
@@ -2866,6 +2949,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       const idx = getFilteredFeed().findIndex(x => x.id === id);
       if (idx >= visibleLimit) visibleLimit = idx + 5;
       renderAll();
+      if (typeof syncLivePresence === 'function') syncLivePresence();
       setTimeout(() => {
         const safeId = (window.CSS && CSS.escape) ? CSS.escape(id) : id.replace(/"/g, '\\"');
         document.querySelector(`[data-post-id="${safeId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2874,7 +2958,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
 
     function showModal(title, sub, bodyHtml, wide = false) {
       const root = document.getElementById('modalRoot');
-      root.innerHTML = `<div class="w-full ${wide?'max-w-2xl':'max-w-lg'} max-h-[88vh] flex flex-col surface-card rounded-2xl overflow-hidden">
+      root.innerHTML = `<div class="w-full ${wide?'max-w-2xl':'max-w-lg'} max-h-[88dvh] flex flex-col surface-card rounded-2xl overflow-hidden">
         <div class="px-5 py-4 border-b border-[var(--border-subtle)] flex justify-between items-start gap-2">
           <div><h2 class="text-base font-extrabold text-main">${esc(title)}</h2>${sub?`<p class="text-xs text-dim mt-0.5">${esc(sub)}</p>`:''}</div>
           <button type="button" data-action="close-modal" aria-label="Close modal" class="p-1.5 rounded-lg text-dim hover:text-main hover-surface cursor-pointer">${ic('x','w-4 h-4')}</button>
@@ -4334,6 +4418,10 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
     window.addEventListener('resize', () => { syncStickyHeight(); scheduleSyncActiveVideo(120); });
     window.addEventListener('load', () => { syncStickyHeight(); scheduleSyncActiveVideo(150); });
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => syncStickyHeight()).catch(() => {}); }
+    if ('ResizeObserver' in window) {
+      const _stickyHdrEl = document.getElementById('feedStickyHeader');
+      if (_stickyHdrEl) new ResizeObserver(() => syncStickyHeight()).observe(_stickyHdrEl);
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) pauseAllOtherVideos(null);
       else scheduleSyncActiveVideo(150);
@@ -4625,6 +4713,7 @@ const safeGet = (k, fb = null) => { try { const v = localStorage.getItem(k); ret
       if (uid === _lastAuthUid) return;
       _lastAuthUid = uid;
       if (currentUser && _bootFetched) ensureUserPersonalRoom();
+      if (typeof syncLivePresence === 'function') syncLivePresence();
       renderAll();
     };
     // Lightweight Live Presence (0 DB writes — powers Admin Panel "Live Online Now")
